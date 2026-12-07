@@ -285,5 +285,6 @@ const serveur = http.createServer(async (req, res) => {
   }
 });
 
+if (!process.env.DATABASE_URL) { console.error('Démarrage impossible : la variable DATABASE_URL (adresse de la base PostgreSQL) n\'est pas renseignée.'); process.exit(1); }
 migrer().then(() => serveur.listen(PORT, () => console.log('Faty Habilleur web sur le port', PORT, '· application :', WWW)))
-  .catch(e => { console.error('Démarrage impossible :', e.message); process.exit(1); });
+  .catch(e => { console.error('Démarrage impossible :', e.message || e.code || e); process.exit(1); });

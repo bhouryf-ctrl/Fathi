@@ -12,6 +12,7 @@
   const heureFr = iso => iso ? new Date(iso).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}) : '';
   const num = C.num;
   const WEB = !!window.FATY_WEB; // version web : un compte par atelier, données sur le serveur
+  const OU = WEB ? 'dans le dossier de l\'atelier' : 'sur cette tablette';
   const ui = {verrou: !WEB, compte: null, pres: false, f: {type: '', occ: '', coupe: ''}, mag: 0, mes: null, q: '', toast: '', tf: {col: '', mot: '', prix: ''}, pat: null, modal: null, apres: null, pin: ''};
 
   // ---------- utilitaires ----------
@@ -178,7 +179,7 @@
         <div class="form">${[['nom', 'Nom et prénom'], ['tel', 'Téléphone', 'tel'], ['email', 'E-mail (facultatif)', 'email']].map(([k, n, t]) => `<label>${n}<input data-cl="${k}" type="${t || 'text'}" value="${esc(c[k])}"></label>`).join('')}
         <label class="w">Morphologie <small>(épaules tombantes, cambrure, ventre…)</small><textarea data-cl="morpho" rows="2">${esc(c.morpho)}</textarea></label>
         <label class="w">Notes<textarea data-cl="notes" rows="2">${esc(c.notes)}</textarea></label>
-        <label class="chk w"><input type="checkbox" data-act="consent" data-id="${esc(id)}" ${c.consentement ? 'checked' : ''}> Le client accepte que ses coordonnées et ses mesures soient enregistrées sur cette tablette${c.consentement ? ' <small>(depuis le ' + dateFr(c.consentement) + ')</small>' : ''}.</label></div>
+        <label class="chk w"><input type="checkbox" data-act="consent" data-id="${esc(id)}" ${c.consentement ? 'checked' : ''}> Le client accepte que ses coordonnées et ses mesures soient enregistrées ${OU}${c.consentement ? ' <small>(depuis le ' + dateFr(c.consentement) + ')</small>' : ''}.</label></div>
         <p class="small">Droit de suppression : <button class="link danger" data-act="supprClient" data-id="${esc(id)}">supprimer ce client et toutes ses mesures</button>.</p></section>
       <section><h2>Commandes</h2>${cmds.length ? `<div class="ordl">${cmds.map(x => { const m = modele(x.modele); return `<a class="ord" href="#/cmd/${esc(x.id)}"><span class="sw" style="${swatch(tissu(x.tissu))}"></span><span><b>${esc(x.id)}</b><small>${esc(m ? m.nom : 'modèle à choisir')} · ${dateFr(x.cree)}</small></span>${statutPill(x.statut)}</a>`; }).join('')}</div>` : '<div class="empty">Aucune commande.</div>'}
       <h2>Historique des mesures</h2>${prises.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Mesure</th>${prises.map(p => `<th>${dateFr(p.date)}<small>${esc(p.auteur || '')}</small></th>`).join('')}</tr></thead>
@@ -264,7 +265,7 @@
     const side = `<ol class="mlist">${list.map((m, i) => `<li><button data-act="mesI" data-v="${i}" class="${i === M.i ? 'on' : ''} ${ctlK.has(m.k) ? 'bad' : num(M.v[m.k]) ? 'ok' : ''}"><span>${m.n}${m.opt ? ' <small>(facultatif)</small>' : ''}</span><b>${num(M.v[m.k]) ? f1(M.v[m.k]) : '—'}</b></button></li>`).join('')}
       <li><button data-act="mesI" data-v="${n}" class="${fin ? 'on' : ''}"><span>Récapitulatif</span><b>✓</b></button></li></ol>`;
     const entete = c ? '' : `<div class="hrow"><div><p class="kick">Prise de mesures</p><h1>${esc(cl.nom)}</h1></div><a class="btn ghost" href="#/client/${esc(cl.id)}">Fiche client</a></div>`;
-    if (!cl.consentement) return entete + `<div class="card pad"><h2>Consentement du client</h2><p>Avant d'enregistrer des mesures, le client doit accepter qu'elles soient gardées sur cette tablette.</p><button class="btn p big" data-act="consent" data-id="${esc(cl.id)}" data-v="1">Le client accepte</button></div>`;
+    if (!cl.consentement) return entete + `<div class="card pad"><h2>Consentement du client</h2><p>Avant d'enregistrer des mesures, le client doit accepter qu'elles soient gardées ${OU}.</p><button class="btn p big" data-act="consent" data-id="${esc(cl.id)}" data-v="1">Le client accepte</button></div>`;
     let centre;
     if (fin) {
       const aisM = c ? modele(c.modele)?.aisances || {} : {}, aisC = c ? c.aisances || {} : {};
@@ -308,10 +309,14 @@
   }
 
   // ---------- E6 Tissus ----------
-  function besoin(c, t) { return K.metrage(K.contexte(c), t, D.atelier, true); }
+  // cartes tissu : estimation rapide ; calcul exact pour le tissu choisi et avant d'annoncer un stock insuffisant
+  function besoin(c, t, dispo = Infinity) {
+    const ctx = K.contexte(c), b = K.metrage(ctx, t, D.atelier, true);
+    return c.tissu === t.id || b.metres > dispo ? K.metrage(ctx, t, D.atelier) : b;
+  }
   function vTissus(c) {
     const ctx = K.contexte(c), m = ctx.modele;
-    const list = D.tissus.map(t => { const b = besoin(c, t), st = S.stockTissu(t.id); return {t, b, st, ok: st.maxRouleau >= b.metres, cons: (m.conseilles || []).includes(t.id)}; })
+    const list = D.tissus.map(t => { const st = S.stockTissu(t.id), b = besoin(c, t, st.maxRouleau); return {t, b, st, ok: st.maxRouleau >= b.metres, cons: (m.conseilles || []).includes(t.id)}; })
       .filter(x => (!ui.tf.col || x.t.couleur === ui.tf.col) && (!ui.tf.mot || x.t.motif === ui.tf.mot) && (!ui.tf.prix || (ui.tf.prix === 'bas' ? x.t.prixVente <= 50 : x.t.prixVente > 50)))
       .sort((a, b) => (b.ok - a.ok) || (b.cons - a.cons) || a.t.nom.localeCompare(b.t.nom));
     const cols = [...new Set(D.tissus.map(t => t.couleur).filter(Boolean))], mots = [...new Set(D.tissus.map(t => t.motif))];
@@ -337,10 +342,11 @@
     const b = K.metrage(ctx, t), pr = K.prix(c.metrageRetenu || b.metres, t, m), valide = c.statut !== 'brouillon' && c.statut !== 'mesures prises';
     const opts = C.optionsPour(ctx.pcs);
     return `<div class="recap">${dessin(m, c.options, t)}<div>
-      <h2>${esc(m.nom)}</h2><dl class="dl">${opts.map(o => `<dt>${o.n}</dt><dd>${esc(c.options[o.k] || o.v[0])}</dd>`).join('')}
+      <h2>${esc(m.nom)}</h2>
+      <div class="prix"><span>Prix indicatif</span><b>${money(pr.client)}</b><small>${D.atelier.prixClient === 'tissu' ? 'tissu seul' : `tissu ${money(pr.tissu)} + façon ${money(pr.facon)}`}</small></div>
+      <dl class="dl">${opts.map(o => `<dt>${o.n}</dt><dd>${esc(c.options[o.k] || o.v[0])}</dd>`).join('')}
       <dt>Tissu</dt><dd><span class="sw sm" style="${swatch(t)}"></span> ${esc(t.nom)}</dd>
       ${ui.pres ? '' : `<dt>Métrage</dt><dd>${f1(c.metrageRetenu || b.metres)} m ${valide ? `<a class="link" href="#/cmd/${esc(c.id)}/metrage">plan de coupe et correction</a>` : ''}</dd>`}</dl>
-      <div class="prix"><span>Prix indicatif</span><b>${money(pr.client)}</b><small>${D.atelier.prixClient === 'tissu' ? 'tissu seul' : `tissu ${money(pr.tissu)} + façon ${money(pr.facon)}`}</small></div>
       ${valide ? `<p class="okmsg">✓ Commande validée le ${dateFr(c.valide)}. Le tissu est réservé.</p>` : '<p class="small">En validant, le tissu est mis de côté dans le stock.</p>'}
       </div></div>
       ${barre(valide ? '' : `#/cmd/${esc(c.id)}/tissu`, valide ? (ui.pres ? '<button class="btn p big" data-act="finPres">Terminer avec le client</button>' : `<a class="btn p big" href="#/cmd/${esc(c.id)}/patron">Suivant : le patron ›</a>`)
@@ -566,7 +572,7 @@
   }
   function modalClient(apres) {
     ui.modal = `<h2>Nouveau client</h2><div class="form"><label class="w">Nom et prénom<input id="ncNom" autofocus></label><label>Téléphone<input id="ncTel" type="tel"></label>
-      <label class="chk w"><input type="checkbox" id="ncOk"> Le client accepte que ses coordonnées et ses mesures soient enregistrées sur cette tablette.</label></div>
+      <label class="chk w"><input type="checkbox" id="ncOk"> Le client accepte que ses coordonnées et ses mesures soient enregistrées ${OU}.</label></div>
       <div class="acts"><button class="btn" data-act="fermer">Annuler</button><button class="btn p big" data-act="creerClient">Créer la fiche</button></div>`;
     ui.apresClient = apres; render(); setTimeout(() => $('ncNom')?.focus(), 30);
   }
@@ -574,7 +580,7 @@
     const cl = [...D.clients].sort((a, b) => (b.modifie || b.cree).localeCompare(a.modifie || a.cree));
     ui.modal = `<h2>Pour quel client ?</h2>
       <div class="ncbox"><p class="lbl">Nouveau client</p><div class="form"><label class="w">Nom et prénom<input id="ncNom"></label><label>Téléphone<input id="ncTel" type="tel"></label>
-      <label class="chk w"><input type="checkbox" id="ncOk" checked> Le client accepte que ses coordonnées et ses mesures soient enregistrées sur cette tablette.</label></div>
+      <label class="chk w"><input type="checkbox" id="ncOk"> Le client accepte que ses coordonnées et ses mesures soient enregistrées ${OU}.</label></div>
       <button class="btn p big w" data-act="pourNouveau" data-m="${esc(modeleId || '')}">Créer et continuer ›</button></div>
       ${cl.length ? `<p class="lbl">Ou un client déjà connu</p><input class="search" id="mq" placeholder="Rechercher un nom…" aria-label="Rechercher un client">
       <div class="ordl scroll">${cl.map(c => `<button class="ord" data-act="pourClient" data-id="${esc(c.id)}" data-m="${esc(modeleId || '')}" data-q="${esc((c.nom + ' ' + (c.tel || '')).toLowerCase())}"><span><b>${esc(c.nom)}</b><small>${esc(c.tel || '')}</small></span><span>›</span></button>`).join('')}</div>` : ''}
@@ -587,7 +593,7 @@
     pin: e => pinTouche(e.dataset.v),
     pinAnnule: () => { ui.apres = null; ui.verrou = false; ui.pin = ''; if (!PRES_OK.test(location.hash.slice(2))) history.back(); render(); },
     verrouiller: () => { ui.verrou = true; ui.pres = false; render(); },
-    presentation: () => { ui.pres = true; const h = location.hash.slice(2); if (!PRES_OK.test(h)) go('magazine'); else render(); },
+    presentation: () => { ui.pres = true; ui.f = {type: '', occ: '', coupe: ''}; ui.mag = 0; ui.plusMag = false; const h = location.hash.slice(2); if (!PRES_OK.test(h)) go('magazine'); else render(); },
     finPres: () => { const h = location.hash.slice(2); demanderPin(() => { const m = h.match(/^cmd\/([^/]+)/) || h.match(/^(?:magazine|modele\/[^/]+)\/([^/]+)/); if (m && S.get('commandes', m[1])) location.hash = '#/cmd/' + m[1]; }); },
     fermer: () => { ui.modal = null; render(); },
     nouveauClient: () => modalClient(id => go('client/' + id)),

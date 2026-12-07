@@ -140,7 +140,8 @@
     cmd.reserve = 0; cmd.sorti = q; sale('commandes');
   }
   function entree(tissuId, metres, emplacement, note) {
-    const rl = ajout('rouleaux', {tissu: tissuId, initial: r1(metres), restant: r1(metres), reserve: 0, emplacement: emplacement || ''});
+    const no = d.rouleaux.reduce((n, x) => Math.max(n, +(/^R(\d+)$/.exec(x.id) || [0, 0])[1]), 0) + 1;
+    const rl = ajout('rouleaux', {id: 'R' + String(no).padStart(3, '0'), tissu: tissuId, initial: r1(metres), restant: r1(metres), reserve: 0, emplacement: emplacement || ''});
     mouvement(rl.id, 'entrée', metres, null, note || 'nouveau rouleau');
     return rl;
   }

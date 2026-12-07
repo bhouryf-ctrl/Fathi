@@ -169,3 +169,5 @@ details.ctl{margin-block-start:10px}
 .page .dessin{min-height:440px}
 .sw.dessin{padding:0}
 .pview .croquis,.pview .etoffe{position:absolute;inset:0}.pview .etoffe{background:#ddd center/cover}
+@media (max-width:900px){.tis .apercu{order:-1}.tis .pview{aspect-ratio:auto;height:40vh}}
+.recap .prix{margin-block:6px 18px}
