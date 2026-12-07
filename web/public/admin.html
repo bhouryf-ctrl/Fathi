@@ -14,7 +14,11 @@ td select{min-height:40px;padding:6px 10px}td .btn{min-height:40px;padding:0 12p
 <label for="jours">Durée de l'essai (jours)</label><input id="jours" type="number" value="14" min="1" max="365">
 <p class="err" id="err" role="alert"></p><button class="btn p w">Créer le compte</button>
 <p class="mute" id="ok"></p></form>
-<section class="card"><h2>Comptes</h2><div id="liste">Chargement…</div></section></div>
+<section><div class="card"><h2>Comptes</h2><div id="liste">Chargement…</div></div>
+<form class="card" id="fm" style="margin-top:24px"><h2>Mon mot de passe</h2>
+<label for="ma">Mot de passe actuel</label><input id="ma" type="password" autocomplete="current-password" required>
+<label for="mn">Nouveau mot de passe (8 caractères ou plus)</label><input id="mn" type="password" autocomplete="new-password" required minlength="8">
+<p class="err" id="merr" role="alert"></p><button class="btn p">Changer mon mot de passe</button></form></section></div>
 <script>
 const $ = id => document.getElementById(id), H = {'Content-Type': 'application/json', 'X-Faty': '1'};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -55,6 +59,8 @@ $('liste').addEventListener('click', async ev => {
   } catch (e) { alert(e.message); }
   charger();
 });
+$('fm').onsubmit = async ev => { ev.preventDefault(); $('merr').textContent = '';
+  try { await api('/api/motdepasse', {method: 'POST', body: JSON.stringify({ancien: $('ma').value, nouveau: $('mn').value})}); $('ma').value = $('mn').value = ''; $('merr').textContent = 'Mot de passe changé.'; } catch (e) { $('merr').textContent = e.message; } };
 $('out').onclick = async () => { await fetch('/api/deconnexion', {method: 'POST', headers: H}); location.href = '/connexion'; };
 charger().catch(e => { $('liste').textContent = e.message; });
 </script></body></html>
