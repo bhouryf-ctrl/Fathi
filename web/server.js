@@ -58,6 +58,18 @@ async function migrer() {
     }
     await q(`insert into faty_reglages (cle, valeur) values ('admin_env', $1) on conflict (cle) do update set valeur = $1`, [empreinte]);
   }
+  // compte tailleur de démonstration (DEMO_EMAIL, DEMO_PASSWORD) : un atelier actif pour essayer l'application
+  const {DEMO_EMAIL: de, DEMO_PASSWORD: dp} = process.env;
+  if (de && dp) {
+    const mail = de.trim().toLowerCase();
+    const r = await q('select id from faty_users where email = $1', [mail]);
+    if (!r.rowCount) {
+      const id = uid('at');
+      await q(`insert into faty_ateliers (id, nom, statut, notes) values ($1, 'Atelier de démonstration', 'actif', 'compte de démonstration')`, [id]);
+      await q(`insert into faty_users (id, atelier_id, email, hash) values ($1, $2, $3, $4)`, [uid('u'), id, mail, await hacher(dp)]);
+      console.log('Compte de démonstration créé :', mail);
+    }
+  }
 }
 
 // ---------- outils ----------
