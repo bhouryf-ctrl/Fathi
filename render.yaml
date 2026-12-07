@@ -1,0 +1,25 @@
+# Faty Habilleur — version web. La base est celle qui existe déjà (mhasbi-db-pjkj) : tables préfixées faty_.
+services:
+  - type: web
+    name: faty-habilleur
+    runtime: docker
+    region: frankfurt
+    plan: free
+    branch: claude/new-session-fopbfz
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mhasbi-db-pjkj
+          property: connectionString
+      - key: NODE_ENV
+        value: production
+      - key: ESSAI_JOURS
+        value: "14"
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
