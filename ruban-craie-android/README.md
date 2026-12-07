@@ -33,9 +33,10 @@ Bouton **« Montrer au client »** (en haut) : seuls le magazine, les tissus et 
 | `www/js/store.js` | Données de l'atelier, stock (réservation, sortie, inventaire), photos, export/import | Non |
 | `www/js/catalogue.js` | Mesures, options, contrôles de cohérence, estimations, données d'exemple | Non |
 | `www/js/commande.js` | Calculs d'une commande : patron, métrage, prix | Non |
+| `www/js/dessin.js` | Croquis des modèles dans le tissu choisi (SVG) | Non |
 | `www/js/app.js`, `www/css/app.css` | Écrans E1 à E11 | Oui |
 
-Les cinq premiers fichiers sont réutilisables tels quels dans l'application web (V4). Chaque fiche porte l'identifiant
+Ces fichiers servent tels quels à la version web (dossier `web/` à la racine du dépôt, voir plus bas). Chaque fiche porte l'identifiant
 d'atelier (`atelier-1`), et l'export complet (Réglages → Sauvegarde) sert aussi à migrer vers le web.
 
 ### Moteur de métrage
@@ -75,29 +76,20 @@ keyPassword=...
 
 Garder ce fichier de clé : il faut la même clé pour publier des mises à jour de l'application.
 
-## Aperçu du tissu sur le modèle
+## Croquis des modèles
 
-L'écran « Tissu » montre une vraie photo du vêtement ; l'étoffe choisie est posée
-sur le vêtement photographié, à son échelle réelle, en gardant les plis et la lumière
-de la photo (`app/src/main/assets/www/vendor/atelierphoto.js`).
+Chaque modèle est dessiné à partir de ses caractéristiques (`www/js/dessin.js`) : croquis réaliste de face,
+sur un mannequin de couture, avec le vrai revers (cranté, en pointe, châle), le nombre de boutons (ou croisé 6×2),
+les poches (à rabat, passepoilées, plaquées), le gilet, les pinces, les pattes de serrage, le revers du bas,
+le galon du smoking. Le dessin est rempli avec la photo du tissu choisi (couleur et motif réels), éclairé
+d'en haut avec ombres et plis.
 
-Chaque scène de `app/src/main/assets/www/scenes/` est faite de :
-- `<scène>.jpg` : la photo (720×900) ;
-- `<scène>.png` : la carte du vêtement (canal R = ombrage, canal A = masque) ;
-- `scenes.json` : l'échelle du tissu (pixels par mètre) de chaque scène.
+Il apparaît dans le magazine (premier tissu conseillé), la fiche modèle (suit les options choisies),
+l'écran « Tissu » (« Sur le modèle » : se met à jour à chaque tissu touché ; « Tissu de près » : la photo
+de l'étoffe) et le récapitulatif. Les photos ajoutées à un modèle restent visibles après le dessin.
+Un modèle créé par le tailleur est dessiné de la même façon, sans rien à préparer.
 
-Elles sont fabriquées à partir des photos de `photostudio/src/` :
-
-```
-pip install numpy scipy pillow
-python3 photostudio/build.py --preview /tmp/masques   # --preview : contrôle visuel des masques
-```
-
-Pour changer une photo : remplacer `photostudio/src/<scène>.jpg`, régler sa règle de
-sélection dans `photostudio/build.py` (teinte, saturation, valeur du vêtement), relancer.
-Vues : « Porté » (photo de la famille choisie) et « Étoffe » (gros plan du tissu).
-Les finitions (revers, boutons, poches) ne changent pas la photo : elles sont décrites
-dans le récapitulatif.
+(L'ancien moteur photo `vendor/atelierphoto.js` et le dossier `scenes/` ne sont plus utilisés par les écrans.)
 
 ## Patron de pantalon
 
@@ -145,3 +137,37 @@ ou les ajouter depuis Réglages → Modèles du magazine.
 | ENF-03 Hors ligne, ENF-07 PIN et consentement, ENF-08 sauvegarde | Fait |
 | ENF-06 Arabe | Sens droite à gauche prêt (Réglages), textes en français seulement |
 | ENF-09 Pouces | Non fait (hypothèse à confirmer) |
+
+
+## Version web (plusieurs tailleurs, identifiant et mot de passe)
+
+Le même code d'atelier est servi en ligne par `web/server.js` (Node 22 + PostgreSQL). Chaque tailleur a son
+compte (e-mail + mot de passe) et ses données à part : clients, mesures, commandes, stock, photos. Rien n'est
+stocké sur l'appareil : le tailleur se connecte depuis n'importe quelle tablette ou ordinateur.
+
+- `/connexion` : connexion du tailleur (ou de l'administrateur).
+- `/app/` : l'application de l'atelier (identique à la tablette ; « Quitter » déconnecte ; Réglages → Mon compte
+  pour changer le mot de passe). Le code à 4 chiffres ne sert plus qu'à reprendre la tablette quand le client a fini
+  de regarder le magazine.
+- `/admin` : vous, le vendeur. Créer un compte tailleur (mot de passe provisoire généré), essai gratuit de N jours,
+  activer l'abonnement, prolonger l'essai, suspendre, redonner un mot de passe, supprimer un atelier.
+  Quand l'essai est fini ou le compte suspendu, le tailleur voit un message et ne peut plus travailler ;
+  ses données sont gardées.
+
+Sécurité : mots de passe chiffrés (scrypt), session par cookie HttpOnly de 30 jours, 8 essais de connexion
+par quart d'heure et par adresse, écritures refusées sans l'en-tête `X-Faty` (protection contre les autres sites),
+données toujours filtrées par atelier côté serveur. Si deux appareils modifient le même compte en même temps,
+le second est prévenu et recharge (rien n'est écrasé en silence).
+
+Variables : `DATABASE_URL` (obligatoire), `ADMIN_EMAIL` et `ADMIN_PASSWORD` (compte administrateur créé au premier
+démarrage s'il n'existe pas), `ESSAI_JOURS` (14 par défaut), `PORT`.
+
+Lancer en local :
+
+```
+cd web && npm install
+DATABASE_URL=postgresql://postgres@localhost:5432/faty ADMIN_EMAIL=vous@exemple.fr ADMIN_PASSWORD=... node server.js
+```
+
+Hébergement : le `Dockerfile` à la racine du dépôt (Render : service web Docker + base PostgreSQL).
+Le paiement en ligne de l'abonnement n'est pas encore branché : l'activation se fait à la main dans `/admin`.

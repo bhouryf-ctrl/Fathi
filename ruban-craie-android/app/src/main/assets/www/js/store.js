@@ -1,4 +1,4 @@
-/* Faty Habilleur — données de l'atelier, sur la tablette (IndexedDB).
+/* Faty Habilleur — données de l'atelier : sur la tablette (IndexedDB) ou sur le serveur (version web, window.FATY_WEB).
    Toutes les fiches portent l'identifiant d'atelier (prêt pour plusieurs ateliers en V4).
    Indépendant de l'affichage.
 
@@ -11,43 +11,83 @@
   'use strict';
   const NOM = 'faty-atelier', VERSION = 1, SCHEMA = 1;
   const COLS = ['clients', 'mesures', 'modeles', 'tissus', 'rouleaux', 'mouvements', 'commandes', 'patrons'];
-  let base = null;
   const d = {atelier: null};
   COLS.forEach(c => d[c] = []);
-
   const req = r => new Promise((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
-  function ouvrirBase() {
-    return new Promise((ok, ko) => {
-      const r = indexedDB.open(NOM, VERSION);
-      r.onupgradeneeded = () => { const b = r.result; if (!b.objectStoreNames.contains('kv')) b.createObjectStore('kv'); if (!b.objectStoreNames.contains('photos')) b.createObjectStore('photos'); };
-      r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
-    });
+
+  // ---------- stockage : sur la tablette (IndexedDB) ou sur le serveur (version web) ----------
+  // Interface commune : init(), lire(st, k), ecrire(st, k, v), cles('photos'), toutEffacer(), urlPhoto(k)
+  function stockageLocal() {
+    let base = null;
+    return {
+      web: false,
+      init: () => new Promise((ok, ko) => {
+        const r = indexedDB.open(NOM, VERSION);
+        r.onupgradeneeded = () => { const b = r.result; if (!b.objectStoreNames.contains('kv')) b.createObjectStore('kv'); if (!b.objectStoreNames.contains('photos')) b.createObjectStore('photos'); };
+        r.onsuccess = () => { base = r.result; ok(); }; r.onerror = () => ko(r.error);
+      }),
+      lire: (st, k) => req(base.transaction(st).objectStore(st).get(k)),
+      ecrire: (st, k, v) => new Promise((ok, ko) => { const t = base.transaction(st, 'readwrite'); t.objectStore(st).put(v, k); t.oncomplete = ok; t.onerror = () => ko(t.error); }),
+      cles: st => req(base.transaction(st).objectStore(st).getAllKeys()),
+      toutEffacer: () => new Promise((ok, ko) => { const t = base.transaction(['kv', 'photos'], 'readwrite'); t.objectStore('kv').clear(); t.objectStore('photos').clear(); t.oncomplete = ok; t.onerror = () => ko(t.error); }),
+      urlPhoto: null
+    };
   }
-  const lire = (st, k) => req(base.transaction(st).objectStore(st).get(k));
-  const ecrire = (st, k, v) => new Promise((ok, ko) => { const t = base.transaction(st, 'readwrite'); t.objectStore(st).put(v, k); t.oncomplete = ok; t.onerror = () => ko(t.error); });
+  function stockageWeb() {
+    let cache = {}, versions = {};
+    const file = {}; // une écriture à la fois par collection
+    const api = async (url, opt = {}) => {
+      const r = await fetch(url, {credentials: 'same-origin', ...opt, headers: {'X-Faty': '1', ...(opt.headers || {})}});
+      if (r.status === 401) { location.href = '/connexion'; throw new Error('Session expirée.'); }
+      if (!r.ok) { let m = ''; try { m = (await r.json()).erreur; } catch (e) { } const e = new Error(m || 'Erreur du serveur (' + r.status + ').'); e.code = r.status; throw e; }
+      return r;
+    };
+    return {
+      web: true,
+      init: async () => { const j = await (await api('/api/donnees')).json(); cache = j.donnees || {}; versions = j.versions || {}; },
+      lire: async (st, k) => st === 'kv' ? cache[k] : await (await fetch('/api/photos/' + encodeURIComponent(k), {credentials: 'same-origin'})).blob(),
+      ecrire: (st, k, v) => {
+        if (st === 'photos') return api('/api/photos/' + encodeURIComponent(k), {method: 'PUT', headers: {'Content-Type': v.type || 'image/jpeg'}, body: v});
+        return file[k] = (file[k] || Promise.resolve()).catch(() => { }).then(async () => {
+          const r = await api('/api/donnees/' + k, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({version: versions[k] || 0, data: v})});
+          versions[k] = (await r.json()).version; cache[k] = v;
+        }).catch(e => { if (e.code === 409 && root.Store.surConflit) root.Store.surConflit(); throw e; });
+      },
+      cles: async () => (await (await api('/api/photos')).json()).cles,
+      toutEffacer: async () => { await api('/api/reinitialiser', {method: 'POST'}); cache = {}; versions = {}; },
+      urlPhoto: k => '/api/photos/' + encodeURIComponent(k)
+    };
+  }
+  const B = root.FATY_WEB ? stockageWeb() : stockageLocal();
+  const lire = (st, k) => B.lire(st, k), ecrire = (st, k, v) => B.ecrire(st, k, v);
 
   // écriture différée par collection
-  const sales = new Set(); let minuterie = null, ecoute = [];
+  const sales = new Set(); let minuterie = null, ecoute = [], enCours = 0;
   function sale(col) {
     sales.add(col);
     clearTimeout(minuterie);
     minuterie = setTimeout(vider, 150);
   }
   async function vider() {
-    const cols = [...sales]; sales.clear();
-    for (const c of cols) await ecrire('kv', c, d[c]);
+    clearTimeout(minuterie);
+    const cols = [...sales]; sales.clear(); enCours++;
+    try {
+    for (const c of cols) { try { await ecrire('kv', c, d[c]); } catch (e) { if (root.Store.surErreur) root.Store.surErreur(e); } }
     ecoute.forEach(f => { try { f(cols); } catch (e) { } });
+    } finally { enCours--; }
   }
+  const enAttente = () => sales.size > 0 || enCours > 0;
 
   const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const maintenant = () => new Date().toISOString();
 
-  async function ouvrir(graine) {
-    base = await ouvrirBase();
+  async function ouvrir(graine, atelierWeb) {
+    await B.init();
     d.atelier = await lire('kv', 'atelier');
     for (const c of COLS) d[c] = (await lire('kv', c)) || [];
     if (!d.atelier && graine) { // premier lancement : données d'exemple
       const g = graine();
+      if (atelierWeb) Object.assign(g.atelier, atelierWeb); // identifiant et nom de l'atelier donnés par le serveur
       d.atelier = g.atelier;
       for (const c of COLS) d[c] = (g[c] || []).map(x => ({atelier: g.atelier.id, ...x}));
       await ecrire('kv', 'atelier', d.atelier);
@@ -60,7 +100,7 @@
   function ajout(col, obj) { const o = {id: obj.id || uid(), atelier: A(), cree: maintenant(), ...obj}; d[col].push(o); sale(col); return o; }
   function maj(col, id, champs) { const o = get(col, id); if (!o) return null; Object.assign(o, champs, {modifie: maintenant()}); sale(col); return o; }
   function suppr(col, id) { const i = d[col].findIndex(x => x.id === id); if (i >= 0) { d[col].splice(i, 1); sale(col); } }
-  function majAtelier(champs) { Object.assign(d.atelier, champs); ecrire('kv', 'atelier', d.atelier); }
+  function majAtelier(champs) { Object.assign(d.atelier, champs); ecrire('kv', 'atelier', d.atelier).catch(e => root.Store.surErreur && root.Store.surErreur(e)); }
 
   // ---------- stock ----------
   const r1 = v => Math.round(v * 100) / 100;
@@ -118,6 +158,7 @@
     if (!ref) return '';
     if (!ref.startsWith('idb:')) return ref;
     if (urls[ref]) return urls[ref];
+    if (B.urlPhoto) return urls[ref] = B.urlPhoto(ref.slice(4));
     const b = await lire('photos', ref.slice(4));
     return b ? (urls[ref] = URL.createObjectURL(b)) : '';
   }
@@ -129,7 +170,7 @@
   async function exporter() {
     await vider();
     const photos = {};
-    const keys = await req(base.transaction('photos').objectStore('photos').getAllKeys());
+    const keys = await B.cles('photos');
     for (const k of keys) { const b = await lire('photos', k); if (b) photos[k] = await enB64(b); }
     const out = {format: 'faty-atelier', schema: SCHEMA, exporte: maintenant(), atelier: d.atelier, photos};
     COLS.forEach(c => out[c] = d[c]);
@@ -137,21 +178,15 @@
   }
   async function importer(o) {
     if (!o || o.format !== 'faty-atelier' || !o.atelier) throw new Error("Ce fichier n'est pas une sauvegarde de l'atelier.");
-    const t = base.transaction(['kv', 'photos'], 'readwrite');
-    t.objectStore('kv').clear(); t.objectStore('photos').clear();
-    await new Promise((ok, ko) => { t.oncomplete = ok; t.onerror = () => ko(t.error); });
+    await B.toutEffacer();
     for (const [k, u] of Object.entries(o.photos || {})) await ecrire('photos', k, await (await fetch(u)).blob());
     Object.keys(urls).forEach(k => delete urls[k]);
-    d.atelier = o.atelier; await ecrire('kv', 'atelier', d.atelier);
-    for (const c of COLS) { d[c] = Array.isArray(o[c]) ? o[c] : []; await ecrire('kv', c, d[c]); }
+    d.atelier = B.web ? {...o.atelier, id: d.atelier.id} : o.atelier; await ecrire('kv', 'atelier', d.atelier);
+    for (const c of COLS) { d[c] = (Array.isArray(o[c]) ? o[c] : []).map(x => ({...x, atelier: d.atelier.id})); await ecrire('kv', c, d[c]); }
   }
-  async function effacerTout() {
-    const t = base.transaction(['kv', 'photos'], 'readwrite');
-    t.objectStore('kv').clear(); t.objectStore('photos').clear();
-    await new Promise(ok => { t.oncomplete = ok; });
-  }
+  const effacerTout = () => B.toutEffacer();
 
-  root.Store = {d, COLS, ouvrir, get, ajout, maj, suppr, majAtelier, uid, vider, surChange: f => ecoute.push(f),
+  root.Store = {d, COLS, web: B.web, enAttente, ouvrir, get, ajout, maj, suppr, majAtelier, uid, vider, surChange: f => ecoute.push(f),
     dispo, stockTissu, rouleauPour, reserver, liberer, sortir, entree, inventaire, mouvement,
     photoAjout, photoUrl, urlConnue, precharger, exporter, importer, effacerTout};
 })(typeof window !== 'undefined' ? window : globalThis);

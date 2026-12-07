@@ -162,3 +162,10 @@ details.ctl{margin-block-start:10px}
 .ordl.scroll{max-height:300px;overflow:auto}
 .magf .link{align-self:center}
 @media (max-width:900px){.bigacts{grid-template-columns:1fr}.nextbar .btn.p{min-width:0;flex:1}}
+
+/* croquis des modèles */
+.dessin{background:radial-gradient(ellipse at 50% 42%,#f8f7f4,#e7e4df)!important;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.dessin{position:relative}.dessin svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.page .dessin{min-height:440px}
+.sw.dessin{padding:0}
+.pview .croquis,.pview .etoffe{position:absolute;inset:0}.pview .etoffe{background:#ddd center/cover}

@@ -1,0 +1,23 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connexion · Faty Habilleur</title><link rel="stylesheet" href="/app/fonts.css"><link rel="stylesheet" href="/public/commun.css">
+<style>body{min-height:100vh;display:grid;place-items:center;padding:24px}.box{width:min(420px,100%)}.logo{font-family:"Bodoni Moda",serif;font-size:56px;text-align:center;margin:0}.sous{text-align:center;color:var(--mute);margin:0 0 24px}</style></head>
+<body><main class="box"><p class="logo">Faty</p><p class="sous">L'atelier du tailleur sur mesure</p>
+<form class="card" id="f"><h1>Connexion</h1>
+<label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required autofocus>
+<label for="mdp">Mot de passe</label><input id="mdp" type="password" autocomplete="current-password" required>
+<p class="err" id="err" role="alert"></p><button class="btn p w" id="go">Ouvrir mon atelier</button>
+<p class="mute">Pas encore de compte ? Contactez-nous pour un essai gratuit.</p></form></main>
+<script>
+const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go');
+f.onsubmit = async ev => {
+  ev.preventDefault(); err.textContent = ''; go.disabled = true;
+  try {
+    const r = await fetch('/api/connexion', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Faty': '1'}, body: JSON.stringify({email: email.value, mdp: mdp.value})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { err.textContent = j.erreur || 'Connexion impossible.'; return; }
+    const suite = new URLSearchParams(location.search).get('suite');
+    const moi = await (await fetch('/api/moi')).json();
+    location.href = suite && suite.startsWith('/') && !suite.startsWith('//') ? suite : moi.role === 'admin' && !moi.atelier ? '/admin' : '/app/';
+  } catch (e) { err.textContent = 'Pas de connexion internet ?'; } finally { go.disabled = false; }
+};
+</script></body></html>

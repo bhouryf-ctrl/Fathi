@@ -119,15 +119,26 @@
     const M = (id, nom, type, occ, coupe, desc, photos, facon, conseilles, extra = {}) =>
       ({id, nom, type, occasions: occ, coupe, description: desc, photos, facon, conseilles, aisances: {taille: 0, bassin: 0}, actif: true, ...extra});
     const modeles = [
-      M('m-2p', 'Le Classique', '2p', ['Travail', 'Mariage'], 'Droite', 'Costume deux pièces, veste droite deux boutons, épaules légères. Le costume de tous les jours, coupé à vos mesures.', ['photos/cat-costumes.jpg'], 650, ['marine', 'anthra', 'tennis']),
-      M('m-3p', 'Le Cérémonie', '3p', ['Mariage', 'Cérémonie'], 'Cintrée', 'Trois pièces : veste cintrée, gilet assorti et pantalon. Pour le grand jour.', ['photos/cat-gilets.jpg', 'scenes/gilets.jpg'], 820, ['galles', 'tweed', 'anthra']),
-      M('m-smok', 'Le Smoking', '2p', ['Cérémonie', 'Mariage'], 'Cintrée', 'Veste un bouton à revers en pointe, pantalon à galon. Pour les soirées.', ['photos/cat-chemises.jpg'], 780, ['noir', 'marine']),
-      M('m-croise', 'Le Croisé', '2p', ['Travail', 'Cérémonie'], 'Croisée', 'Veste croisée six boutons, revers en pointe, pantalon à pinces.', ['photos/cat-vestes.jpg'], 720, ['marine', 'galles']),
-      M('m-veste', 'La Veste de ville', 'veste', ['Travail'], 'Droite', 'Veste seule, à porter avec un pantalon de flanelle ou un jean.', ['scenes/vestes.jpg'], 480, ['tweed', 'lin', 'galles']),
-      M('m-pant', 'Le Pantalon de costume', 'pantalon', ['Travail', 'Mariage', 'Cérémonie'], 'Droite', 'Pantalon taille classique, coupe droite. Patron sur mesure imprimé à taille réelle.', ['photos/cat-pantalons.jpg'], 190, ['anthra', 'marine', 'lin']),
-      M('m-pantH', 'Le Pantalon taille haute', 'pantalon', ['Cérémonie', 'Travail'], 'Droite', 'Taille haute, deux pinces, coupe ample, ceinture de 5 cm.', ['scenes/pantalons.jpg'], 210, ['tweed', 'anthra', 'velours'], {tailleHaute: true}),
-      M('m-gilet', 'Le Gilet', 'gilet', ['Mariage', 'Cérémonie'], 'Droite', 'Gilet droit cinq boutons, dos en doublure satinée.', ['scenes/gilets.jpg'], 160, ['velours', 'galles'])];
-    const defaut = {'m-smok': {revers: 'En pointe', boutons: '1 bouton'}, 'm-croise': {boutons: 'Croisé 6×2', revers: 'En pointe', pinces: 'Une pince'}, 'm-pantH': {pinces: 'Deux pinces'}};
+      M('m-2p', 'Le Classique', '2p', ['Travail', 'Mariage'], 'Droite', 'Costume deux pièces. Veste droite deux boutons, revers cranté, poches passepoilées à rabat, deux fentes au dos. Pantalon droit sans pince, poches italiennes. Le costume de tous les jours.', ['photos/cat-costumes.jpg'], 650, ['marine', 'anthra', 'tennis']),
+      M('m-3p', 'Le Trois-pièces de cérémonie', '3p', ['Mariage', 'Cérémonie'], 'Cintrée', 'Veste cintrée deux boutons à revers en pointe, gilet six boutons assorti, pantalon à une pince. Pochette blanche. Pour le marié ou le témoin.', ['photos/cat-gilets.jpg'], 820, ['galles', 'anthra', 'marine']),
+      M('m-smok', 'Le Smoking', '2p', ['Cérémonie', 'Mariage'], 'Cintrée', 'Veste un bouton, col châle en satin, poches passepoilées sans rabat. Pantalon à galon de satin sur le côté. Pour les soirées et les grands mariages.', ['photos/cat-chemises.jpg'], 780, ['noir', 'marine'], {smoking: true}),
+      M('m-croise', 'Le Croisé', '2p', ['Travail', 'Cérémonie'], 'Croisée', 'Veste croisée six boutons, revers en pointe, épaules nettes. Pantalon à deux pinces avec revers de 4 cm. Très élégant en rayure tennis.', [], 720, ['tennis', 'marine', 'galles']),
+      M('m-ete', 'Le Costume d\'été en lin', '2p', ['Mariage', 'Travail'], 'Droite', 'Veste légère deux boutons à poches plaquées, sans fente. Pantalon droit sans pince. Pour les mariages d\'été et les pays chauds.', [], 560, ['lin']),
+      M('m-flanelle', 'Le Trois-pièces flanelle', '3p', ['Travail', 'Cérémonie'], 'Droite', 'Veste droite trois boutons, revers cranté, gilet cinq boutons, pantalon à une pince. Chaud et tenu, pour l\'hiver.', [], 790, ['anthra', 'tweed']),
+      M('m-veste', 'La Veste de ville en tweed', 'veste', ['Travail'], 'Droite', 'Veste seule trois boutons, revers cranté, poches plaquées. À porter avec un pantalon de flanelle grise ou un jean.', ['photos/cat-vestes.jpg'], 480, ['tweed', 'galles', 'lin']),
+      M('m-pant', 'Le Pantalon de costume', 'pantalon', ['Travail', 'Mariage', 'Cérémonie'], 'Droite', 'Pantalon taille classique, sans pince, poches italiennes, passants de ceinture. Patron sur mesure imprimé à taille réelle.', [], 190, ['anthra', 'marine', 'lin']),
+      M('m-pantH', 'Le Pantalon taille haute', 'pantalon', ['Cérémonie', 'Travail'], 'Droite', 'Taille haute, deux pinces, pattes de serrage sur les côtés (pas de ceinture), revers de 4 cm. Coupe ample et droite.', [], 210, ['tweed', 'anthra', 'velours'], {tailleHaute: true}),
+      M('m-gilet', 'Le Gilet de cérémonie', 'gilet', ['Mariage', 'Cérémonie'], 'Droite', 'Gilet droit cinq boutons, deux poches passepoilées, dos en doublure satinée et martingale réglable.', [], 160, ['velours', 'galles', 'noir'])];
+    const defaut = {
+      'm-2p': {revers: 'Cranté', boutons: '2 boutons', poches: 'Passepoilées à rabat', pinces: 'Sans pince'},
+      'm-3p': {revers: 'En pointe', boutons: '2 boutons', gboutons: '6 boutons', pinces: 'Une pince'},
+      'm-smok': {revers: 'Châle', boutons: '1 bouton', poches: 'Passepoilées', fentes: 'Sans fente'},
+      'm-croise': {boutons: 'Croisé 6×2', revers: 'En pointe', pinces: 'Deux pinces', bas: 'Revers 4 cm'},
+      'm-ete': {boutons: '2 boutons', poches: 'Plaquées', fentes: 'Sans fente'},
+      'm-flanelle': {boutons: '3 boutons', revers: 'Cranté', gboutons: '5 boutons', pinces: 'Une pince'},
+      'm-veste': {boutons: '3 boutons', poches: 'Plaquées', fentes: 'Une fente'},
+      'm-pantH': {pinces: 'Deux pinces', ceinture: 'Pattes de serrage', bas: 'Revers 4 cm'},
+      'm-gilet': {gboutons: '5 boutons'}};
     modeles.forEach(m => m.defauts = defaut[m.id] || {});
     const clients = [{id: 'cl-exemple', nom: 'Karim Benali (exemple)', tel: '06 12 34 56 78', email: '', morpho: 'Épaules légèrement tombantes, ventre plat.', notes: 'Client d\'exemple : peut être supprimé.', consentement: at.cree}];
     const mesures = [{id: 'ms-exemple', client: 'cl-exemple', date: at.cree, auteur: at.tailleur,

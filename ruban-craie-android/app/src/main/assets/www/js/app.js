@@ -11,7 +11,8 @@
   const dateFr = iso => iso ? new Date(iso).toLocaleDateString('fr-FR', {day: '2-digit', month: '2-digit', year: 'numeric'}) : '—';
   const heureFr = iso => iso ? new Date(iso).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}) : '';
   const num = C.num;
-  const ui = {verrou: true, pres: false, f: {type: '', occ: '', coupe: ''}, mag: 0, mes: null, q: '', toast: '', tf: {col: '', mot: '', prix: ''}, pat: null, modal: null, apres: null, pin: ''};
+  const WEB = !!window.FATY_WEB; // version web : un compte par atelier, données sur le serveur
+  const ui = {verrou: !WEB, compte: null, pres: false, f: {type: '', occ: '', coupe: ''}, mag: 0, mes: null, q: '', toast: '', tf: {col: '', mot: '', prix: ''}, pat: null, modal: null, apres: null, pin: ''};
 
   // ---------- utilitaires ----------
   let toastT = null;
@@ -21,6 +22,12 @@
   const statutPill = s => `<span class="pill s-${esc((s || '').replace(/\s/g, '-'))}">${esc(s)}</span>`;
   const modele = id => S.get('modeles', id), tissu = id => S.get('tissus', id), client = id => S.get('clients', id);
   const photoModele = m => S.urlConnue((m && m.photos || [])[0]) || 'photos/hero.jpg';
+  // croquis du modèle, dans le tissu choisi (ou le premier tissu conseillé)
+  const dessin = (m, opts, t, cls = 'ph') => {
+    if (!window.Dessin || !m) return `<div class="${cls}" style="background-image:url('${esc(photoModele(m))}')"></div>`;
+    t = t || (m.conseilles || []).map(tissu).find(Boolean) || null;
+    return `<div class="${cls} dessin">${window.Dessin.svg(m, opts || defautsOptions(m), t, {urlTissu: x => S.urlConnue(x.photo)})}</div>`;
+  };
   const swatch = t => t ? `background-image:url('${esc(S.urlConnue(t.photo))}')` : '';
   const dernierePrise = clId => D.mesures.filter(x => x.client === clId).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
   const icone = n => ({
@@ -55,6 +62,7 @@
     return msg;
   }
   async function sauvegardeAuto() {
+    if (WEB) return; // en ligne, les données sont déjà sur le serveur
     const s = D.atelier.sauvegarde;
     if (s && s.slice(0, 10) === jourIso()) return;
     try { const m = await sauvegarder(true); if (m) toast('Sauvegarde du jour : ' + m.replace(/^Sauvegarde /, '').toLowerCase()); } catch (e) { }
@@ -63,9 +71,9 @@
   // ---------- PIN et présentation ----------
   const PRES_OK = /^(magazine|modele|cmd\/[^/]+\/(tissu|recap))/;
   function verrouHtml() {
-    const cree = !D.atelier.pin, titre = cree ? 'Choisissez un code PIN' : ui.apres ? 'Code du tailleur pour continuer' : 'Atelier verrouillé';
+    const cree = !D.atelier.pin, titre = cree ? (WEB ? 'Choisissez un code du tailleur' : 'Choisissez un code PIN') : ui.apres ? 'Code du tailleur pour continuer' : 'Atelier verrouillé';
     return `<div class="lock"><div class="lockbox"><p class="logo">Faty Habilleur</p><h1>${titre}</h1>
-      <p class="lead">${cree ? 'Quatre chiffres. Il protège les données de vos clients sur cette tablette.' : ui.apres ? 'La suite se fait sans le client : le tailleur saisit son code.' : 'Saisissez votre code pour ouvrir l\'atelier.'}</p>
+      <p class="lead">${cree ? (WEB ? 'Quatre chiffres. Il sera demandé pour reprendre la tablette quand le client a fini de regarder.' : 'Quatre chiffres. Il protège les données de vos clients sur cette tablette.') : ui.apres ? 'La suite se fait sans le client : le tailleur saisit son code.' : 'Saisissez votre code pour ouvrir l\'atelier.'}</p>
       <div class="dots" aria-label="${ui.pin.length} chiffres saisis">${[0, 1, 2, 3].map(i => `<i class="${i < ui.pin.length ? 'on' : ''}"></i>`).join('')}</div>
       <p class="warn" id="pinmsg" role="alert"></p>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-act="pin" data-v="${n}">${n}</button>`).join('')}<button data-act="pin" data-v="x" aria-label="Effacer">⌫</button><button data-act="pin" data-v="0">0</button>${ui.apres ? '<button data-act="pinAnnule" class="small">Annuler</button>' : '<span></span>'}</div></div></div>`;
@@ -73,7 +81,7 @@
   function pinTouche(v) {
     if (v === 'x') ui.pin = ui.pin.slice(0, -1); else if (ui.pin.length < 4) ui.pin += v;
     if (ui.pin.length === 4) {
-      if (!D.atelier.pin) { S.majAtelier({pin: hachePin(ui.pin)}); ui.pin = ''; ui.verrou = false; toast('Code enregistré. Il vous sera demandé à chaque ouverture.'); render(); sauvegardeAuto(); return; }
+      if (!D.atelier.pin) { S.majAtelier({pin: hachePin(ui.pin)}); ui.pin = ''; ui.verrou = false; toast(WEB ? 'Code enregistré. Il sera demandé pour reprendre la tablette au client.' : 'Code enregistré. Il vous sera demandé à chaque ouverture.'); const a = ui.apres; ui.apres = null; if (a) { ui.pres = false; a(); } render(); sauvegardeAuto(); return; }
       if (hachePin(ui.pin) === D.atelier.pin) { ui.pin = ''; ui.verrou = false; const a = ui.apres; ui.apres = null; if (a) { ui.pres = false; a(); } render(); sauvegardeAuto(); return; }
       ui.pin = ''; render(); const m = $('pinmsg'); if (m) m.textContent = 'Code incorrect.'; return;
     }
@@ -81,7 +89,7 @@
   }
   function demanderPin(apres) { ui.apres = apres; ui.verrou = true; ui.pin = ''; render(); }
   let inactif = null;
-  const reveil = () => { clearTimeout(inactif); inactif = setTimeout(() => { if (!ui.verrou && D.atelier.pin) { ui.verrou = true; ui.pres = false; render(); } }, 10 * 60e3); };
+  const reveil = () => { clearTimeout(inactif); inactif = setTimeout(() => { if (!WEB && !ui.verrou && D.atelier.pin) { ui.verrou = true; ui.pres = false; render(); } }, 10 * 60e3); };
   ['pointerdown', 'keydown'].forEach(e => addEventListener(e, reveil, {passive: true}));
 
   // ---------- coquille ----------
@@ -90,7 +98,7 @@
     const nav = [['accueil', 'Accueil'], ['clients', 'Clients'], ['magazine', 'Modèles'], ['stock', 'Stock'], ['reglages', 'Réglages']]
       .map(([k, n]) => `<a href="#/${k}" class="${r0 === k || (k === 'clients' && r0 === 'client') || (k === 'stock' && r0 === 'tissu') ? 'on' : ''}">${svgI(k)}<span>${n}</span></a>`).join('');
     return `<div class="app ${ui.pres ? 'pres' : ''}">
-      ${ui.pres ? '' : `<nav class="rail" aria-label="Menu"><a class="brand" href="#/accueil" aria-label="Accueil">F</a>${nav}<button class="lockbtn" data-act="verrouiller" aria-label="Verrouiller">${svgI('cadenas')}<span>Verrouiller</span></button></nav>`}
+      ${ui.pres ? '' : `<nav class="rail" aria-label="Menu"><a class="brand" href="#/accueil" aria-label="Accueil">F</a>${nav}${WEB ? `<button class="lockbtn" data-act="deconnexion" aria-label="Se déconnecter">${svgI('cadenas')}<span>Quitter</span></button>` : `<button class="lockbtn" data-act="verrouiller" aria-label="Verrouiller">${svgI('cadenas')}<span>Verrouiller</span></button>`}</nav>`}
       <div class="main"><header class="top"><p class="logo">Faty Habilleur</p><div class="sp"></div>
         ${ui.pres ? `<span class="presTag">${svgI('oeil')} Écran du client</span><button class="btn ghost" data-act="finPres">Reprendre la tablette</button>`
           : `<button class="btn ghost" data-act="presentation" title="Cache les prix d'achat, le stock et les autres clients">${svgI('oeil')} Montrer au client</button>`}
@@ -142,7 +150,7 @@
   function vAccueil() {
     const actives = D.commandes.filter(c => !['livré', 'annulée'].includes(c.statut)).sort((a, b) => (b.modifie || b.cree).localeCompare(a.modifie || a.cree));
     const alertes = D.tissus.filter(t => S.stockTissu(t.id).dispo < (+t.seuil || 0));
-    const sv = D.atelier.sauvegarde, vieille = !sv || (Date.now() - new Date(sv)) > 36e5 * 24 * 2;
+    const sv = D.atelier.sauvegarde, vieille = !WEB && (!sv || (Date.now() - new Date(sv)) > 36e5 * 24 * 2);
     const ligne = c => { const cl = client(c.client), m = modele(c.modele), [lib, href] = suite(c);
       return `<div class="todo"><a class="todoi" href="#/cmd/${esc(c.id)}"><b>${esc(cl ? cl.nom : 'Client supprimé')}</b><small>${esc(m ? m.nom : 'Modèle pas encore choisi')}</small></a><a class="btn p" href="${href}">${lib} ›</a></div>`; };
     return `<div class="band home"><p class="kick">${new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'})}</p><h1>Bonjour, ${esc(D.atelier.tailleur)}</h1>
@@ -189,7 +197,7 @@
     const plus = ui.plusMag || ui.f.occ || ui.f.coupe;
     return `<div class="mag"><div class="magf">${chips('type', C.TYPES.map(t => [t.id, t.n]))}<button class="link" data-act="plusMag">${plus ? 'Moins de filtres' : 'Plus de filtres'}</button>
       ${plus ? chips('occ', C.OCCASIONS.map(o => [o, o])) + chips('coupe', C.COUPES.map(o => [o, o])) : ''}</div>
-      ${m ? `<article class="page" id="page"><div class="ph" style="background-image:url('${esc(photoModele(m))}')"></div>
+      ${m ? `<article class="page" id="page">${dessin(m, cmd && cmd.modele === m.id ? cmd.options : null, cmd && tissu(cmd.tissu))}
         <div class="txt"><p class="kick">${esc(C.TYPES.find(t => t.id === m.type)?.n || '')} · ${esc(m.coupe)}</p><h1>${esc(m.nom)}</h1><p class="lead">${esc(m.description)}</p>
         <p class="occ">${(m.occasions || []).map(o => `<span>${esc(o)}</span>`).join('')}</p>
         <div class="acts"><a class="btn big" href="#/modele/${esc(m.id)}${cmd ? '/' + esc(cmd.id) : ''}">Voir le modèle</a><button class="btn p big" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="${esc(cmdId || '')}">Je choisis ce modèle</button></div>
@@ -203,7 +211,7 @@
     const type = C.TYPES.find(t => t.id === m.type), cmd = cmdId && S.get('commandes', cmdId);
     const opts = cmd && cmd.modele === m.id ? cmd.options : {...defautsOptions(m)};
     return `<div class="band"><a class="back" href="#/magazine${cmd ? '/' + esc(cmd.id) : ''}">‹ Magazine</a>
-      <div class="fiche"><div class="gal">${(m.photos.length ? m.photos : ['photos/hero.jpg']).map(p => `<div class="ph" style="background-image:url('${esc(S.urlConnue(p))}')"></div>`).join('')}</div>
+      <div class="fiche"><div class="gal">${dessin(m, opts, cmd && tissu(cmd.tissu))}${(m.photos || []).map(p => `<div class="ph" style="background-image:url('${esc(S.urlConnue(p))}')"></div>`).join('')}</div>
       <div><p class="kick">${esc(type?.n)} · ${esc(m.coupe)}</p><h1>${esc(m.nom)}</h1><p class="lead">${esc(m.description)}</p>
         <h3>Pièces</h3><p>${type.pc.map(p => `<span class="tag2">${C.PIECES[p]}${ui.pres ? '' : C.GABARITS[p] ? ' · patron imprimable' : ' · patron en V2'}</span>`).join(' ')}</p>
         <h3>Options</h3>${C.optionsPour(type.pc).map(o => `<div class="opt"><span>${o.n}</span><div class="chips">${o.v.map(v => `<button data-act="option" data-m="${esc(m.id)}" data-cmd="${esc(cmdId || '')}" data-k="${o.k}" data-v="${esc(v)}" aria-pressed="${(opts[o.k] || o.v[0]) === v}" ${cmd ? '' : 'disabled'}>${esc(v)}</button>`).join('')}</div></div>`).join('')}
@@ -317,33 +325,18 @@
         <b>${esc(t.nom)}</b><small>${esc(t.composition)} · ${esc(t.motif)}${t.poids ? ' · ' + t.poids + ' g/m²' : ''}</small>
         <small>${money(t.prixVente)} le mètre${ui.pres ? '' : ` · laize ${t.laize} cm`}</small>
         <small class="${ok ? 'okc' : 'ko'}">${ok ? (ui.pres ? 'Disponible' : `Besoin ≈ ${f1(b.metres)} m · ${f1(st.dispo)} m dispo`) : 'Stock insuffisant'}</small></button>`).join('') || '<div class="empty">Aucun tissu pour ces filtres.</div>'}</div></div>
-      <aside class="apercu"><h2>Aperçu</h2><div class="pview"><canvas id="pcan" width="720" height="900" aria-label="Aperçu du tissu sur le modèle"></canvas><img id="pimg" alt="" src="${esc(photoModele(m))}"></div>
-        <div class="chips"><button data-act="vue" data-v="porte" aria-pressed="${ui.vue !== 'etoffe'}">Porté</button><button data-act="vue" data-v="etoffe" aria-pressed="${ui.vue === 'etoffe'}">Étoffe</button></div>
+      <aside class="apercu"><h2>Aperçu</h2><div class="pview">${ui.vue === 'etoffe' && sel ? `<div class="etoffe" style="${swatch(sel)}"></div>` : dessin(m, c.options, sel, 'croquis')}</div>
+        <div class="chips"><button data-act="vue" data-v="porte" aria-pressed="${ui.vue !== 'etoffe'}">Sur le modèle</button><button data-act="vue" data-v="etoffe" aria-pressed="${ui.vue === 'etoffe'}">Tissu de près</button></div>
         ${sel ? `<p><b>${esc(sel.nom)}</b><br><small>${esc(sel.composition)}</small></p>` : '<p class="small">Touchez un tissu pour le voir sur le modèle.</p>'}</aside></div>
       ${barre(ui.pres ? '' : `#/cmd/${esc(c.id)}/mesures`, sel ? `<a class="btn p big" href="#/cmd/${esc(c.id)}/recap">Continuer avec ce tissu ›</a>` : '<button class="btn p big" disabled>Choisissez un tissu</button>')}`;
   }
-  const SCENE = {'2p': 'costumes', '3p': 'costumes', veste: 'vestes', pantalon: 'pantalons', gilet: 'gilets'};
-  let photoEng = null;
-  function apercu(c) {
-    const cv = $('pcan'), t = tissu(c.tissu), m = modele(c.modele); if (!cv) return;
-    const img = $('pimg');
-    if (!t) { cv.hidden = true; return; }
-    const scene = ui.vue === 'etoffe' ? 'etoffe' : SCENE[m.type] || 'etoffe';
-    // l'aperçu n'existe que pour les photos préparées (scènes) : sinon on montre la photo du modèle et l'échantillon
-    const charge = () => window.AtelierPhoto ? Promise.resolve() : new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'vendor/atelierphoto.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
-    charge().then(() => {
-      photoEng = window.AtelierPhoto.create(cv, {texUrl: id => S.urlConnue(tissu(id)?.photo) || 'fab/' + id + '.jpg'});
-      return photoEng.show(scene, t.id);
-    }).then(ok => { if (ok) { cv.hidden = false; if (img) img.hidden = true; } }).catch(() => { cv.hidden = true; });
-  }
-
   // ---------- E7 Récapitulatif ----------
   function vRecap(c) {
     const ctx = K.contexte(c), m = ctx.modele, t = tissu(c.tissu);
     if (!t) return '<div class="empty">Choisissez d\'abord un tissu.</div>';
     const b = K.metrage(ctx, t), pr = K.prix(c.metrageRetenu || b.metres, t, m), valide = c.statut !== 'brouillon' && c.statut !== 'mesures prises';
     const opts = C.optionsPour(ctx.pcs);
-    return `<div class="recap"><div class="ph" style="background-image:url('${esc(photoModele(m))}')"></div><div>
+    return `<div class="recap">${dessin(m, c.options, t)}<div>
       <h2>${esc(m.nom)}</h2><dl class="dl">${opts.map(o => `<dt>${o.n}</dt><dd>${esc(c.options[o.k] || o.v[0])}</dd>`).join('')}
       <dt>Tissu</dt><dd><span class="sw sm" style="${swatch(t)}"></span> ${esc(t.nom)}</dd>
       ${ui.pres ? '' : `<dt>Métrage</dt><dd>${f1(c.metrageRetenu || b.metres)} m ${valide ? `<a class="link" href="#/cmd/${esc(c.id)}/metrage">plan de coupe et correction</a>` : ''}</dd>`}</dl>
@@ -503,13 +496,22 @@
         <label>Lisière perdue, chaque bord (cm)<input data-at="lisiere" inputmode="decimal" value="${esc(a.lisiere)}"></label>
         <label>Prix montré au client<select data-at="prixClient"><option value="tissu+façon" ${a.prixClient !== 'tissu' ? 'selected' : ''}>Tissu + façon</option><option value="tissu" ${a.prixClient === 'tissu' ? 'selected' : ''}>Tissu seul</option></select></label>
         <label>Sens d'écriture<select data-at="dir"><option value="ltr" ${a.dir !== 'rtl' ? 'selected' : ''}>Gauche à droite (français)</option><option value="rtl" ${a.dir === 'rtl' ? 'selected' : ''}>Droite à gauche (arabe, essai)</option></select></label>
-        <button class="btn w" data-act="changerPin">Changer le code PIN</button></section>
-      <section><div class="card pad"><h2>Modèles du magazine</h2><div class="ordl">${D.modeles.map(m => `<a class="ord" href="#/reglages/modele/${esc(m.id)}"><span class="sw" style="background-image:url('${esc(photoModele(m))}')"></span><span><b>${esc(m.nom)}</b><small>${esc(C.TYPES.find(t => t.id === m.type)?.n)} · façon ${money(m.facon)}${m.actif === false ? ' · retiré' : ''}</small></span></a>`).join('')}</div>
+        <button class="btn w" data-act="changerPin">Changer le code ${WEB ? 'du tailleur' : 'PIN'}</button></section>
+      ${WEB && ui.compte ? vCompte() : ''}
+      <section><div class="card pad"><h2>Modèles du magazine</h2><div class="ordl">${D.modeles.map(m => `<a class="ord" href="#/reglages/modele/${esc(m.id)}">${dessin(m, null, null, 'sw')}<span><b>${esc(m.nom)}</b><small>${esc(C.TYPES.find(t => t.id === m.type)?.n)} · façon ${money(m.facon)}${m.actif === false ? ' · retiré' : ''}</small></span></a>`).join('')}</div>
         <button class="btn p w" data-act="nouveauModele">＋ Nouveau modèle</button></div>
-        <div class="card pad"><h2>Sauvegarde</h2><p>Dernière sauvegarde : ${a.sauvegarde ? dateFr(a.sauvegarde) + ' à ' + heureFr(a.sauvegarde) : 'jamais'}. ${bridge() ? 'Sauvegarde automatique chaque jour dans Téléchargements/FatyAtelier.' : ''}</p>
+        <div class="card pad"><h2>${WEB ? 'Copie des données' : 'Sauvegarde'}</h2>${WEB ? '<p>Vos données sont enregistrées en ligne, sur votre compte. Vous pouvez aussi en garder une copie sur cet appareil.</p>' : `<p>Dernière sauvegarde : ${a.sauvegarde ? dateFr(a.sauvegarde) + ' à ' + heureFr(a.sauvegarde) : 'jamais'}. ${bridge() ? 'Sauvegarde automatique chaque jour dans Téléchargements/FatyAtelier.' : ''}</p>`}
         <div class="acts"><button class="btn p" data-act="sauver">Exporter toutes les données</button><label class="btn">Importer une sauvegarde<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
         <p class="small">L'export contient les clients, les mesures, les commandes, le stock et les photos, dans un seul fichier.</p>
-        <button class="link danger" data-act="reset">Effacer toutes les données de la tablette</button></div></section></div></div>`;
+        <button class="link danger" data-act="reset">Effacer toutes les données ${WEB ? 'du compte' : 'de la tablette'}</button></div></section></div></div>`;
+  }
+  function vCompte() {
+    const c = ui.compte, a = c.atelier || {};
+    const st = a.statut === 'actif' ? 'Abonnement actif' : a.statut === 'essai' ? 'Essai gratuit' + (a.essaiFin ? ' jusqu\'au ' + dateFr(a.essaiFin) : '') : 'Abonnement suspendu';
+    return `<section class="card pad form"><h2>Mon compte</h2><p>${esc(c.email)}<br><small>${esc(st)}</small></p>
+      <label>Mot de passe actuel<input type="password" id="mdpA" autocomplete="current-password"></label>
+      <label>Nouveau mot de passe (8 caractères ou plus)<input type="password" id="mdpN" autocomplete="new-password"></label>
+      <div class="acts"><button class="btn" data-act="changerMdp">Changer le mot de passe</button><button class="btn ghost" data-act="deconnexion">Se déconnecter</button></div></section>`;
   }
   function vModeleAdmin(id) {
     const m = modele(id); if (!m) return '<div class="band"><div class="empty">Modèle introuvable.</div></div>';
@@ -547,7 +549,6 @@
       try { await S.importer(JSON.parse(await f.text())); await S.precharger(); toast('Sauvegarde importée.'); render(); } catch (e) { toast(e.message || 'Import impossible.'); } };
     const tp = $('tphoto'); if (tp) tp.onchange = async () => { const f = tp.files[0]; if (!f || p[1] === 'nouveau') { if (p[1] === 'nouveau') toast('Enregistrez d\'abord le tissu.'); return; } const ref = await S.photoAjout(await reduire(f, 1200)); await S.photoUrl(ref); S.maj('tissus', p[1], {photo: ref}); render(); };
     const mp = $('mphoto'); if (mp) mp.onchange = async () => { const f = mp.files[0]; if (!f) return; const ref = await S.photoAjout(await reduire(f, 1800)); await S.photoUrl(ref); const m = modele(mp.dataset.id); S.maj('modeles', m.id, {photos: [...(m.photos || []), ref]}); toast('Photo ajoutée.'); render(); };
-    if (p[0] === 'cmd' && (p[2] === 'tissu' || (!p[2] && $('pcan')))) apercu(S.get('commandes', p[1]));
     const page = $('page'); if (page) { let x0 = null; page.ontouchstart = e => x0 = e.touches[0].clientX; page.ontouchend = e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) feuilleter((dx < 0) === (D.atelier.dir !== 'rtl') ? 1 : -1); }; }
   }
   function feuilleter(d) { const n = modelesFiltres().length; ui.mag = Math.max(0, Math.min(n - 1, ui.mag + d)); render(); }
@@ -662,8 +663,13 @@
         tailleHaute: f.elements.tailleHaute.checked, conseilles: all('cons'), actif: f.elements.actif.checked}); toast('Modèle enregistré.'); render(); },
     rmPhoto: e => { const m = modele(e.dataset.id), ph = [...m.photos]; ph.splice(+e.dataset.v, 1); S.maj('modeles', m.id, {photos: ph}); render(); },
     sauver: async () => { toast(await sauvegarder(false)); render(); },
+    deconnexion: async () => { await S.vider(); await fetch('/api/deconnexion', {method: 'POST', headers: {'X-Faty': '1'}}).catch(() => { }); location.href = '/connexion'; },
+    changerMdp: async () => { const ancien = $('mdpA').value, nouveau = $('mdpN').value;
+      if (nouveau.length < 8) { toast('Le nouveau mot de passe doit faire au moins 8 caractères.'); return; }
+      const r = await fetch('/api/motdepasse', {method: 'POST', headers: {'X-Faty': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({ancien, nouveau})});
+      const j = await r.json().catch(() => ({})); toast(r.ok ? 'Mot de passe changé.' : j.erreur || 'Changement impossible.'); if (r.ok) { $('mdpA').value = ''; $('mdpN').value = ''; } },
     changerPin: () => { if (!confirm('Choisir un nouveau code PIN ?')) return; S.majAtelier({pin: null}); ui.verrou = true; ui.pin = ''; render(); },
-    reset: async () => { if (!confirm('Effacer toutes les données (clients, mesures, stock, commandes) ? Faites d\'abord une sauvegarde.')) return; if (!confirm('Vraiment tout effacer ?')) return; await S.effacerTout(); location.reload(); }
+    reset: async () => { if (!confirm('Effacer toutes les données (clients, mesures, stock, commandes) ? Faites d\'abord une sauvegarde.')) return; if (!confirm('Vraiment tout effacer ?')) return; try { await S.effacerTout(); location.reload(); } catch (e) { toast(e.message); } }
   };
   document.addEventListener('click', ev => {
     const el = ev.target.closest('[data-act]'); if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
@@ -680,7 +686,19 @@
   });
 
   // ---------- démarrage ----------
-  S.ouvrir(C.graine).then(async () => {
+  S.surConflit = () => { ui.modal = `<h2>Données modifiées ailleurs</h2><p>Ce compte a été modifié sur un autre appareil. Rechargez pour voir la dernière version.</p><div class="acts"><button class="btn p big" onclick="location.reload()">Recharger</button></div>`; render(); };
+  S.surErreur = e => { if (e && e.code === 409) return; toast((e && e.message) || 'Enregistrement impossible. Vérifiez la connexion internet.'); };
+  async function demarrer() {
+    if (!WEB) return S.ouvrir(C.graine);
+    const r = await fetch('/api/moi', {credentials: 'same-origin'});
+    if (r.status === 401) { location.href = '/connexion'; return new Promise(() => { }); }
+    ui.compte = await r.json();
+    if (ui.compte.acces) { document.body.innerHTML = `<div class="band"><h1>Accès suspendu</h1><p>${esc(ui.compte.acces)}</p><p><button class="btn" onclick="fetch('/api/deconnexion',{method:'POST',headers:{'X-Faty':'1'}}).then(()=>location.href='/connexion')">Se déconnecter</button></p></div>`; return new Promise(() => { }); }
+    const a = ui.compte.atelier;
+    return S.ouvrir(C.graine, {id: a.id, nom: a.nom});
+  }
+  if (WEB) addEventListener('beforeunload', ev => { if (S.enAttente && S.enAttente()) { S.vider(); ev.preventDefault(); ev.returnValue = ''; } });
+  demarrer().then(async () => {
     await S.precharger();
     if (!location.hash) history.replaceState(null, '', '#/accueil');
     render(); reveil();

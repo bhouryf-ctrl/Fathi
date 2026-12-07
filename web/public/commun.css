@@ -1,0 +1,11 @@
+:root{--bg:#f7f6f4;--card:#fff;--ink:#1d1c1f;--mute:#6b686e;--line:#e3e0dc;--ko:#b0283c}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 Jost,system-ui,sans-serif}
+h1,h2{font-family:"Bodoni Moda",Didot,Georgia,serif;font-weight:500;line-height:1.1;margin:0 0 .4em}
+label{display:block;font-size:15px;color:var(--mute);margin:14px 0 6px}
+input,select{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);min-height:50px}
+input:focus,select:focus{outline:2px solid var(--ink);outline-offset:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 22px;border-radius:12px;border:1px solid var(--ink);background:#fff;color:var(--ink);font:inherit;font-weight:500;cursor:pointer;text-decoration:none}
+.btn.p{background:var(--ink);color:#fff}.btn.w{width:100%}.btn:disabled{opacity:.5}
+.err{color:var(--ko);min-height:1.5em;margin:10px 0 0}.mute{color:var(--mute);font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px}
