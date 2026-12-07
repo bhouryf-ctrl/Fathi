@@ -161,7 +161,7 @@
   // Plan de coupe : vue du rouleau, lisières en haut et en bas, longueur de gauche à droite.
   function svg(res, info = {}) {
     const L = Math.max(res.longueur, res.metres * 100), W = res.largeur, f = n => n.toFixed(1);
-    const col = {devant: '#c9b28a', dos: '#9fb4c8', ceinture: '#c7a0a8'};
+    const col = {devant: '#d9d3ca', dos: '#bfb8ae', ceinture: '#a39b90'};
     // on tourne d'un quart de tour pour l'écran : x (laize) -> vertical, y (longueur) -> horizontal
     const T = q => ({x: q.y, y: q.x});
     const pcs = res.places.map((p, i) => {

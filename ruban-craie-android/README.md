@@ -1,24 +1,28 @@
 # Faty Habilleur — application de l'atelier (Android)
 
-Version 2.0 : l'application d'aide au tailleur décrite dans `../docs/cahier-des-charges.md` (V1 du cahier).
+Version 2.1 : l'application d'aide au tailleur décrite dans `../docs/cahier-des-charges.md` (V1 du cahier).
 Une seule personne l'utilise : le tailleur, sur sa tablette en paysage. Le client regarde l'écran pendant le choix.
 Tout est embarqué dans l'APK (pages, photos, étoffes, polices) et fonctionne sans connexion.
 Les données (clients, mesures, stock, commandes) restent sur la tablette (IndexedDB de la WebView).
 
-- APK de test : `dist/FatyHabilleur-2.0-test.apk` (signé avec une clé de test : voir « Recompiler » pour la clé de l'atelier)
+- APK de test : `dist/FatyHabilleur-2.1-test.apk` (signé avec une clé de test : voir « Recompiler » pour la clé de l'atelier)
 - L'application : `app/src/main/assets/www/` (index.html, css/, js/, vendor/)
 
 ## Parcours
 
+L'accueil a une seule grande action, « Nouvelle commande » : on choisit ou on crée le client, et le magazine s'ouvre.
+En dessous, la liste « À faire » donne pour chaque commande la prochaine action (prendre les mesures, choisir le tissu,
+imprimer le patron…). Dans une commande, le bouton de l'étape suivante est toujours en bas à droite.
+
 1. **Magazine** (client devant la tablette) : pages photo plein écran, filtres type / occasion / coupe, fiche modèle avec options.
 2. **Mesures** : une mesure par écran, schéma, pavé numérique au demi-centimètre, contrôles de cohérence. Seules les mesures utiles au modèle sont demandées. Chaque prise est datée et gardée (historique) ; une nouvelle commande reprend la dernière.
 3. **Tissu** : seuls les tissus dont un rouleau suffit sont proposés, les autres sont grisés « stock insuffisant ». Aperçu du tissu sur la photo du modèle.
-4. **Récapitulatif et validation** : prix indicatif (métrage × prix au mètre + façon), le métrage est **réservé** sur un rouleau.
-5. **Métrage et plan de coupe** : placement automatique des pièces sur la laize, mètres linéaires arrondis aux 10 cm, surface, chute, correction manuelle (calculé et retenu sont gardés), plan de coupe imprimable.
-6. **Patron 1:1** : PDF pour le traceur (une feuille à la largeur du rouleau), feuilles A0, ou pages A4/A3 à assembler. Mode tracé pas à pas conservé.
-7. **Coupe** : le tissu est **sorti du stock** ; puis essayage, terminé, livré.
+4. **Validation** : prix indicatif (métrage × prix au mètre + façon), le métrage est **réservé** sur un rouleau.
+   **Métrage et plan de coupe** (lien depuis la validation) : placement automatique des pièces sur la laize, mètres linéaires arrondis aux 10 cm, surface, chute, correction manuelle (calculé et retenu sont gardés), plan de coupe imprimable.
+5. **Patron 1:1** : PDF pour le traceur (une feuille à la largeur du rouleau), feuilles A0, ou pages A4/A3 à assembler. Mode tracé pas à pas conservé.
+6. **Coupe** : le tissu est **sorti du stock** ; puis essayage, terminé, livré.
 
-Mode **présentation** (bouton en haut) : seuls le magazine, les tissus et le récapitulatif restent visibles, sans stock chiffré ni prix d'achat ni autres clients. On en sort avec le code PIN.
+Bouton **« Montrer au client »** (en haut) : seuls le magazine, les tissus et le récapitulatif restent visibles, sans stock chiffré ni prix d'achat ni autres clients. On en sort avec le code PIN.
 
 ## Organisation du code
 

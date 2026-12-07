@@ -637,7 +637,7 @@
     const T = q => P(ox + q.y * sc, oy + q.x * sc);
     s.push(`0.96 0.94 0.9 rg ${X(ox)} ${Y(oy + W * sc)} ${N(L * sc * PT)} ${N(W * sc * PT)} re f`);
     s.push(`0.4 0.4 0.45 RG 0.6 w ${X(ox)} ${Y(oy + W * sc)} ${N(L * sc * PT)} ${N(W * sc * PT)} re S`);
-    const fill = {devant: '0.79 0.7 0.54', dos: '0.62 0.71 0.78', ceinture: '0.78 0.63 0.66'};
+    const fill = {devant: '0.85 0.83 0.79', dos: '0.75 0.72 0.68', ceinture: '0.64 0.61 0.56'};
     for (const p of res.places) {
       s.push(`${fill[p.id] || '0.75 0.75 0.75'} rg 0.11 0.1 0.12 RG 0.5 w`);
       s.push(pathOp(p.poly.map(T), true, X, Y) + ' B');
