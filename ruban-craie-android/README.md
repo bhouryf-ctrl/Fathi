@@ -1,11 +1,11 @@
 # Faty Habilleur — application de l'atelier (Android)
 
-Version 2.1 : l'application d'aide au tailleur décrite dans `../docs/cahier-des-charges.md` (V1 du cahier).
+Version 2.2 : l'application d'aide au tailleur décrite dans `../docs/cahier-des-charges.md` (V1 du cahier).
 Une seule personne l'utilise : le tailleur, sur sa tablette en paysage. Le client regarde l'écran pendant le choix.
 Tout est embarqué dans l'APK (pages, photos, étoffes, polices) et fonctionne sans connexion.
 Les données (clients, mesures, stock, commandes) restent sur la tablette (IndexedDB de la WebView).
 
-- APK de test : `dist/FatyHabilleur-2.1-test.apk` (signé avec une clé de test : voir « Recompiler » pour la clé de l'atelier)
+- APK de test : `dist/FatyHabilleur-2.2-test.apk` (signé avec une clé de test : voir « Recompiler » pour la clé de l'atelier)
 - L'application : `app/src/main/assets/www/` (index.html, css/, js/, vendor/)
 
 ## Parcours

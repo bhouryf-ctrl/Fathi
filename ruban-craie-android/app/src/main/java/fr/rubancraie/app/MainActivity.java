@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#FBF9F6"));
+        web.setBackgroundColor(Color.parseColor("#F7F6F4"));
         setContentView(web);
 
         // Garde le contenu hors de la barre d'état et de la barre de navigation (Android 15 : bord à bord imposé).
@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
             v.setPadding(l, t, r, b);
             return insets;
         });
-        ((View) web.getParent()).setBackgroundColor(Color.parseColor("#4A1424"));
+        ((View) web.getParent()).setBackgroundColor(Color.parseColor("#1D1C1F"));
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
