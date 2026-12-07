@@ -45,8 +45,18 @@ async function migrer() {
     data bytea not null, primary key (atelier_id, cle))`);
   const {ADMIN_EMAIL: em, ADMIN_PASSWORD: pw} = process.env;
   if (em && pw) {
-    const r = await q('select id from faty_users where email = $1', [em.toLowerCase()]);
-    if (!r.rowCount) { await q(`insert into faty_users (id, email, hash, role) values ($1, $2, $3, 'admin')`, [uid('u'), em.toLowerCase(), await hacher(pw)]); console.log('Compte administrateur créé :', em); }
+    const mail = em.trim().toLowerCase(), empreinte = sha('faty-admin:' + mail + ':' + pw);
+    await q(`create table if not exists faty_reglages (cle text primary key, valeur text not null)`);
+    const r = await q('select id from faty_users where email = $1', [mail]);
+    const avant = (await q(`select valeur from faty_reglages where cle = 'admin_env'`)).rows[0];
+    if (!r.rowCount) { await q(`insert into faty_users (id, email, hash, role) values ($1, $2, $3, 'admin')`, [uid('u'), mail, await hacher(pw)]); console.log('Compte administrateur créé :', mail); }
+    else if (!avant || avant.valeur !== empreinte) {
+      // ADMIN_PASSWORD a changé dans l'hébergeur : il remplace le mot de passe de l'administrateur (secours en cas d'oubli)
+      await q(`update faty_users set hash = $2, role = 'admin' where id = $1`, [r.rows[0].id, await hacher(pw)]);
+      await q('delete from faty_sessions where user_id = $1', [r.rows[0].id]);
+      console.log('Mot de passe administrateur réinitialisé depuis ADMIN_PASSWORD :', mail);
+    }
+    await q(`insert into faty_reglages (cle, valeur) values ('admin_env', $1) on conflict (cle) do update set valeur = $1`, [empreinte]);
   }
 }
 
