@@ -1,0 +1,653 @@
+/* Faty Habilleur — application de l'atelier (tablette du tailleur). Affichage seulement :
+   les données sont dans store.js, les calculs dans commande.js, metrage.js et vendor/patron.js. */
+(function () {
+  'use strict';
+  const S = window.Store, C = window.Catalogue, K = window.Calcul, D = S.d;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const f1 = v => (Math.round((+v || 0) * 10) / 10).toLocaleString('fr-FR');
+  const f2 = v => (Math.round((+v || 0) * 100) / 100).toLocaleString('fr-FR');
+  const money = n => Math.round(+n || 0).toLocaleString('fr-FR') + ' ' + (D.atelier.devise || '€');
+  const dateFr = iso => iso ? new Date(iso).toLocaleDateString('fr-FR', {day: '2-digit', month: '2-digit', year: 'numeric'}) : '—';
+  const heureFr = iso => iso ? new Date(iso).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}) : '';
+  const num = C.num;
+  const ui = {verrou: true, pres: false, f: {type: '', occ: '', coupe: ''}, mag: 0, mes: null, q: '', toast: '', tf: {col: '', mot: '', prix: ''}, pat: null, modal: null, apres: null, pin: ''};
+
+  // ---------- utilitaires ----------
+  let toastT = null;
+  function toast(msg) { ui.toast = msg; const t = $('toast'); if (t) { t.textContent = msg; t.hidden = !msg; } clearTimeout(toastT); toastT = setTimeout(() => { ui.toast = ''; const t2 = $('toast'); if (t2) t2.hidden = true; }, 3800); }
+  const go = h => { if (location.hash === '#/' + h) render(); else location.hash = '#/' + h; };
+  const hachePin = p => { let h = 2166136261; for (const c of 'faty:' + p) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
+  const statutPill = s => `<span class="pill s-${esc((s || '').replace(/\s/g, '-'))}">${esc(s)}</span>`;
+  const modele = id => S.get('modeles', id), tissu = id => S.get('tissus', id), client = id => S.get('clients', id);
+  const photoModele = m => S.urlConnue((m && m.photos || [])[0]) || 'photos/hero.jpg';
+  const swatch = t => t ? `background-image:url('${esc(S.urlConnue(t.photo))}')` : '';
+  const dernierePrise = clId => D.mesures.filter(x => x.client === clId).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+  const icone = n => ({
+    accueil: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-4 3.4-6 6.5-6s5.7 2 6.5 6"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c2 .8 3.2 2.8 3.5 6"/>',
+    magazine: '<path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1z"/><path d="M21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z"/>', stock: '<rect x="3" y="9" width="18" height="11" rx="1"/><ellipse cx="7" cy="9" rx="3" ry="5"/><path d="M7 4h11a3 5 0 0 1 0 10"/>',
+    reglages: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+    oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'}[n] || '');
+  const svgI = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${icone(n)}</svg>`;
+
+  // ---------- sortie des PDF (pont Android ou téléchargement) ----------
+  function b64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768)); return btoa(s); }
+  const bridge = () => window.FatyApp || null;
+  function sortie(bytes, nom, mode, page) {
+    const B = bridge(), fichier = nom.replace(/[\\/:*?"<>|]/g, '-');
+    if (B && mode === 'imprimer' && B.printPdf) return B.printPdf(b64(bytes), fichier, page || 'A4') ? `Choisissez l'imprimante, format ${page}, échelle 100 %.` : "L'impression n'a pas pu démarrer.";
+    if (B && mode === 'partager' && B.shareFile) return B.shareFile(b64(bytes), fichier + '.pdf', 'application/pdf') ? 'Choisissez où envoyer le fichier (e-mail, WhatsApp, ordinateur…).' : "Le partage n'a pas pu démarrer.";
+    if (B && B.saveFile) { const r = B.saveFile(b64(bytes), fichier + '.pdf', 'application/pdf'); return r ? 'Enregistré dans ' + r : "L'enregistrement a échoué."; }
+    const u = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'})), a = document.createElement('a');
+    a.href = u; a.download = fichier + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4);
+    return 'PDF téléchargé : ' + fichier + '.pdf';
+  }
+
+  // ---------- sauvegarde (ENF-08) ----------
+  const jourIso = () => new Date().toISOString().slice(0, 10);
+  async function sauvegarder(auto) {
+    const o = await S.exporter(), txt = JSON.stringify(o), nom = 'faty-atelier-sauvegarde-' + jourIso() + '.json', B = bridge();
+    let msg;
+    if (B && B.saveFile) { const bytes = new TextEncoder().encode(txt); const r = B.saveFile(b64(bytes), nom, 'application/json'); msg = r ? 'Sauvegarde enregistrée dans ' + r : 'La sauvegarde a échoué.'; if (!r) return msg; }
+    else if (auto) return null; // dans un navigateur, pas de sauvegarde silencieuse : le bandeau de l'accueil le rappelle
+    else { const u = URL.createObjectURL(new Blob([txt], {type: 'application/json'})), a = document.createElement('a'); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); msg = 'Sauvegarde téléchargée : ' + nom; }
+    S.majAtelier({sauvegarde: new Date().toISOString()});
+    return msg;
+  }
+  async function sauvegardeAuto() {
+    const s = D.atelier.sauvegarde;
+    if (s && s.slice(0, 10) === jourIso()) return;
+    try { const m = await sauvegarder(true); if (m) toast('Sauvegarde du jour : ' + m.replace(/^Sauvegarde /, '').toLowerCase()); } catch (e) { }
+  }
+
+  // ---------- PIN et présentation ----------
+  const PRES_OK = /^(magazine|modele|cmd\/[^/]+\/(tissu|recap))/;
+  function verrouHtml() {
+    const cree = !D.atelier.pin, titre = cree ? 'Choisissez un code PIN' : ui.apres ? 'Code du tailleur pour continuer' : 'Atelier verrouillé';
+    return `<div class="lock"><div class="lockbox"><p class="logo">Faty Habilleur</p><h1>${titre}</h1>
+      <p class="lead">${cree ? 'Quatre chiffres. Il protège les données de vos clients sur cette tablette.' : ui.apres ? 'La suite se fait sans le client : le tailleur saisit son code.' : 'Saisissez votre code pour ouvrir l\'atelier.'}</p>
+      <div class="dots" aria-label="${ui.pin.length} chiffres saisis">${[0, 1, 2, 3].map(i => `<i class="${i < ui.pin.length ? 'on' : ''}"></i>`).join('')}</div>
+      <p class="warn" id="pinmsg" role="alert"></p>
+      <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-act="pin" data-v="${n}">${n}</button>`).join('')}<button data-act="pin" data-v="x" aria-label="Effacer">⌫</button><button data-act="pin" data-v="0">0</button>${ui.apres ? '<button data-act="pinAnnule" class="small">Annuler</button>' : '<span></span>'}</div></div></div>`;
+  }
+  function pinTouche(v) {
+    if (v === 'x') ui.pin = ui.pin.slice(0, -1); else if (ui.pin.length < 4) ui.pin += v;
+    if (ui.pin.length === 4) {
+      if (!D.atelier.pin) { S.majAtelier({pin: hachePin(ui.pin)}); ui.pin = ''; ui.verrou = false; toast('Code enregistré. Il vous sera demandé à chaque ouverture.'); render(); sauvegardeAuto(); return; }
+      if (hachePin(ui.pin) === D.atelier.pin) { ui.pin = ''; ui.verrou = false; const a = ui.apres; ui.apres = null; if (a) { ui.pres = false; a(); } render(); sauvegardeAuto(); return; }
+      ui.pin = ''; render(); const m = $('pinmsg'); if (m) m.textContent = 'Code incorrect.'; return;
+    }
+    render();
+  }
+  function demanderPin(apres) { ui.apres = apres; ui.verrou = true; ui.pin = ''; render(); }
+  let inactif = null;
+  const reveil = () => { clearTimeout(inactif); inactif = setTimeout(() => { if (!ui.verrou && D.atelier.pin) { ui.verrou = true; ui.pres = false; render(); } }, 10 * 60e3); };
+  ['pointerdown', 'keydown'].forEach(e => addEventListener(e, reveil, {passive: true}));
+
+  // ---------- coquille ----------
+  function shell(route, contenu) {
+    const r0 = route.split('/')[0];
+    const nav = [['accueil', 'Accueil'], ['clients', 'Clients'], ['magazine', 'Magazine'], ['stock', 'Tissus'], ['reglages', 'Réglages']]
+      .map(([k, n]) => `<a href="#/${k}" class="${r0 === k || (k === 'clients' && r0 === 'client') || (k === 'stock' && r0 === 'tissu') ? 'on' : ''}">${svgI(k)}<span>${n}</span></a>`).join('');
+    return `<div class="app ${ui.pres ? 'pres' : ''}">
+      ${ui.pres ? '' : `<nav class="rail" aria-label="Menu"><a class="brand" href="#/accueil" aria-label="Accueil">F</a>${nav}<button class="lockbtn" data-act="verrouiller" aria-label="Verrouiller">${svgI('cadenas')}<span>Verrouiller</span></button></nav>`}
+      <div class="main"><header class="top"><p class="logo">Faty Habilleur</p><div class="sp"></div>
+        ${ui.pres ? `<span class="presTag">${svgI('oeil')} Présentation</span><button class="btn ghost" data-act="finPres">Fin de la présentation</button>`
+          : `<button class="btn ghost" data-act="presentation" title="Masque prix d'achat, stocks et autres clients">${svgI('oeil')} Mode présentation</button>`}
+      </header><main id="vue">${contenu}</main></div></div>
+      ${ui.modal ? `<div class="modal" role="dialog" aria-modal="true"><div class="mbox">${ui.modal}</div></div>` : ''}
+      <div id="toast" class="toast" role="status" ${ui.toast ? '' : 'hidden'}>${esc(ui.toast)}</div>`;
+  }
+
+  // ---------- routeur ----------
+  function render() {
+    document.documentElement.dir = D.atelier.dir || 'ltr';
+    if (ui.verrou) { document.body.innerHTML = verrouHtml(); return; }
+    let route = decodeURIComponent(location.hash.replace(/^#\/?/, '')) || 'accueil';
+    if (ui.pres && !PRES_OK.test(route)) { demanderPin(() => {}); return; }
+    const p = route.split('/');
+    let html = '';
+    try {
+      switch (p[0]) {
+        case 'accueil': html = vAccueil(); break;
+        case 'clients': html = vClients(); break;
+        case 'client': html = vClient(p[1]); break;
+        case 'mesures': html = vMesures(null, p[1]); break;
+        case 'magazine': html = vMagazine(p[1]); break;
+        case 'modele': html = vModele(p[1], p[2]); break;
+        case 'cmd': html = vCommande(p[1], p[2]); break;
+        case 'stock': html = vStock(); break;
+        case 'tissu': html = vTissuAdmin(p[1]); break;
+        case 'reglages': html = p[1] === 'modele' ? vModeleAdmin(p[2]) : vReglages(); break;
+        default: html = vAccueil();
+      }
+    } catch (e) { console.error(e); html = `<div class="band"><h1>Oups</h1><p class="warn">${esc(e.message)}</p><a class="btn" href="#/accueil">Retour à l'accueil</a></div>`; }
+    document.body.innerHTML = shell(route, html);
+    apresRendu(route);
+  }
+  addEventListener('hashchange', () => { ui.modal = null; render(); scrollTo(0, 0); const v = $('vue'); if (v) v.scrollTop = 0; });
+
+  // ---------- E1 Accueil ----------
+  function vAccueil() {
+    const actives = D.commandes.filter(c => !['livré', 'annulée'].includes(c.statut)).sort((a, b) => (b.modifie || b.cree).localeCompare(a.modifie || a.cree));
+    const aujourd = new Date().toDateString();
+    const alertes = D.tissus.map(t => ({t, s: S.stockTissu(t.id)})).filter(x => x.s.dispo < (+x.t.seuil || 0));
+    const sv = D.atelier.sauvegarde, vieille = !sv || (Date.now() - new Date(sv)) > 36e5 * 24 * 2;
+    const ligne = c => { const cl = client(c.client), m = modele(c.modele), t = tissu(c.tissu);
+      return `<a class="ord" href="#/cmd/${esc(c.id)}"><span class="sw" style="${swatch(t)}"></span><span><b>${esc(cl ? cl.nom : '—')}</b><small>${esc(c.id)} · ${esc(m ? m.nom : 'modèle à choisir')}${new Date(c.modifie || c.cree).toDateString() === aujourd ? ' · aujourd\'hui' : ''}</small></span>${statutPill(c.statut)}</a>`; };
+    return `<div class="band"><div class="hrow"><div><p class="kick">${new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'})}</p><h1>Bonjour, ${esc(D.atelier.tailleur)}</h1></div>
+      <div class="acts"><button class="btn p big" data-act="nouveauClient">＋ Nouveau client</button><a class="btn big" href="#/clients">Client existant</a></div></div>
+      ${vieille ? `<div class="banner">${sv ? 'Dernière sauvegarde le ' + dateFr(sv) + '.' : 'Aucune sauvegarde pour le moment.'} <button class="btn" data-act="sauver">Sauvegarder maintenant</button></div>` : ''}
+      <div class="kpis">${C.STATUTS.slice(0, 7).map(s => { const n = actives.filter(c => c.statut === s).length; return `<div class="kpi ${n ? '' : 'z'}"><b>${n}</b><span>${s}</span></div>`; }).join('')}</div>
+      <div class="cols2"><section><h2>Commandes en cours</h2>${actives.length ? `<div class="ordl">${actives.map(ligne).join('')}</div>` : '<div class="empty">Aucune commande en cours. Commencez par « Nouveau client ».</div>'}</section>
+      <section><h2>Alertes de stock</h2>${alertes.length ? alertes.map(({t, s}) => `<a class="ord" href="#/tissu/${esc(t.id)}"><span class="sw" style="${swatch(t)}"></span><span><b>${esc(t.nom)}</b><small>${f1(s.dispo)} m disponibles · seuil ${f1(t.seuil)} m</small></span><span class="pill warnp">à commander</span></a>`).join('') : '<div class="empty">Tous les tissus sont au-dessus de leur seuil.</div>'}</section></div></div>`;
+  }
+
+  // ---------- E4 Clients ----------
+  function vClients() {
+    const q = ui.q.toLowerCase(), list = D.clients.filter(c => !q || (c.nom + ' ' + c.tel + ' ' + c.email).toLowerCase().includes(q)).sort((a, b) => a.nom.localeCompare(b.nom));
+    return `<div class="band"><div class="hrow"><h1>Clients</h1><button class="btn p big" data-act="nouveauClient">＋ Nouveau client</button></div>
+      <input class="search" id="q" placeholder="Rechercher un nom, un téléphone…" value="${esc(ui.q)}" aria-label="Rechercher">
+      <div class="grid3">${list.map(c => { const cs = D.commandes.filter(x => x.client === c.id), last = cs.sort((a, b) => b.cree.localeCompare(a.cree))[0];
+        return `<a class="card cl" href="#/client/${esc(c.id)}"><b>${esc(c.nom)}</b><small>${esc(c.tel || '—')}</small><small>${cs.length} commande(s)${last ? ' · ' + esc(last.statut) : ''}</small></a>`; }).join('') || '<div class="empty">Aucun client.</div>'}</div></div>`;
+  }
+  function vClient(id) {
+    const c = client(id); if (!c) return '<div class="band"><div class="empty">Client introuvable.</div></div>';
+    const prises = D.mesures.filter(m => m.client === id).sort((a, b) => b.date.localeCompare(a.date)), cmds = D.commandes.filter(x => x.client === id).sort((a, b) => b.cree.localeCompare(a.cree));
+    const codes = C.MESURES.filter(m => prises.some(p => num(p.v[m.k])));
+    return `<div class="band"><div class="hrow"><div><p class="kick">Fiche client</p><h1>${esc(c.nom || 'Nouveau client')}</h1></div>
+      <div class="acts"><button class="btn p big" data-act="nouvelleCmd" data-id="${esc(id)}">＋ Nouvelle commande</button><a class="btn big" href="#/mesures/${esc(id)}">Prendre les mesures</a></div></div>
+      <div class="cols2"><section class="card pad"><h2>Coordonnées</h2>
+        <div class="form">${[['nom', 'Nom et prénom'], ['tel', 'Téléphone', 'tel'], ['email', 'E-mail (facultatif)', 'email']].map(([k, n, t]) => `<label>${n}<input data-cl="${k}" type="${t || 'text'}" value="${esc(c[k])}"></label>`).join('')}
+        <label class="w">Morphologie <small>(épaules tombantes, cambrure, ventre…)</small><textarea data-cl="morpho" rows="2">${esc(c.morpho)}</textarea></label>
+        <label class="w">Notes<textarea data-cl="notes" rows="2">${esc(c.notes)}</textarea></label>
+        <label class="chk w"><input type="checkbox" data-act="consent" data-id="${esc(id)}" ${c.consentement ? 'checked' : ''}> Le client accepte que ses coordonnées et ses mesures soient enregistrées sur cette tablette${c.consentement ? ' <small>(depuis le ' + dateFr(c.consentement) + ')</small>' : ''}.</label></div>
+        <p class="small">Droit de suppression : <button class="link danger" data-act="supprClient" data-id="${esc(id)}">supprimer ce client et toutes ses mesures</button>.</p></section>
+      <section><h2>Commandes</h2>${cmds.length ? `<div class="ordl">${cmds.map(x => { const m = modele(x.modele); return `<a class="ord" href="#/cmd/${esc(x.id)}"><span class="sw" style="${swatch(tissu(x.tissu))}"></span><span><b>${esc(x.id)}</b><small>${esc(m ? m.nom : 'modèle à choisir')} · ${dateFr(x.cree)}</small></span>${statutPill(x.statut)}</a>`; }).join('')}</div>` : '<div class="empty">Aucune commande.</div>'}
+      <h2>Historique des mesures</h2>${prises.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Mesure</th>${prises.map(p => `<th>${dateFr(p.date)}<small>${esc(p.auteur || '')}</small></th>`).join('')}</tr></thead>
+        <tbody>${codes.map(m => `<tr><td>${m.n}</td>${prises.map(p => `<td class="n">${num(p.v[m.k]) ? f1(p.v[m.k]) : '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">Aucune prise de mesures.</div>'}</section></div></div>`;
+  }
+
+  // ---------- E2 Magazine ----------
+  function modelesFiltres() {
+    return D.modeles.filter(m => m.actif !== false && (!ui.f.type || m.type === ui.f.type) && (!ui.f.occ || (m.occasions || []).includes(ui.f.occ)) && (!ui.f.coupe || m.coupe === ui.f.coupe));
+  }
+  function vMagazine(cmdId) {
+    const list = modelesFiltres(), cmd = cmdId && S.get('commandes', cmdId), cl = cmd && client(cmd.client);
+    if (ui.mag >= list.length) ui.mag = Math.max(0, list.length - 1);
+    const m = list[ui.mag];
+    const chips = (k, vals) => `<div class="chips">${[['', 'Tous'], ...vals].map(([v, n]) => `<button data-act="filtre" data-k="${k}" data-v="${esc(v)}" aria-pressed="${ui.f[k] === v}">${esc(n)}</button>`).join('')}</div>`;
+    return `<div class="mag"><div class="magf">${chips('type', C.TYPES.map(t => [t.id, t.n]))}${chips('occ', C.OCCASIONS.map(o => [o, o]))}${chips('coupe', C.COUPES.map(o => [o, o]))}</div>
+      ${m ? `<article class="page" id="page"><div class="ph" style="background-image:url('${esc(photoModele(m))}')"></div>
+        <div class="txt"><p class="kick">${esc(C.TYPES.find(t => t.id === m.type)?.n || '')} · ${esc(m.coupe)}</p><h1>${esc(m.nom)}</h1><p class="lead">${esc(m.description)}</p>
+        <p class="occ">${(m.occasions || []).map(o => `<span>${esc(o)}</span>`).join('')}</p>
+        <div class="acts"><a class="btn big" href="#/modele/${esc(m.id)}${cmd ? '/' + esc(cmd.id) : ''}">Voir le modèle</a><button class="btn p big" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="${esc(cmdId || '')}">Je choisis ce modèle</button></div>
+        ${cl && !ui.pres ? `<p class="small">Pour ${esc(cl.nom)} · ${esc(cmd.id)}</p>` : ''}</div>
+        <button class="pg prev" data-act="mag" data-v="-1" aria-label="Page précédente" ${ui.mag ? '' : 'disabled'}>‹</button><button class="pg next" data-act="mag" data-v="1" aria-label="Page suivante" ${ui.mag < list.length - 1 ? '' : 'disabled'}>›</button></article>
+        <p class="folio">${ui.mag + 1} / ${list.length}</p>` : '<div class="empty">Aucun modèle pour ces filtres.</div>'}</div>`;
+  }
+  // ---------- E3 Fiche modèle ----------
+  function vModele(id, cmdId) {
+    const m = modele(id); if (!m) return '<div class="band"><div class="empty">Modèle introuvable.</div></div>';
+    const type = C.TYPES.find(t => t.id === m.type), cmd = cmdId && S.get('commandes', cmdId);
+    const opts = cmd && cmd.modele === m.id ? cmd.options : {...defautsOptions(m)};
+    return `<div class="band"><a class="back" href="#/magazine${cmd ? '/' + esc(cmd.id) : ''}">‹ Magazine</a>
+      <div class="fiche"><div class="gal">${(m.photos.length ? m.photos : ['photos/hero.jpg']).map(p => `<div class="ph" style="background-image:url('${esc(S.urlConnue(p))}')"></div>`).join('')}</div>
+      <div><p class="kick">${esc(type?.n)} · ${esc(m.coupe)}</p><h1>${esc(m.nom)}</h1><p class="lead">${esc(m.description)}</p>
+        <h3>Pièces</h3><p>${type.pc.map(p => `<span class="tag2">${C.PIECES[p]}${ui.pres ? '' : C.GABARITS[p] ? ' · patron imprimable' : ' · patron en V2'}</span>`).join(' ')}</p>
+        <h3>Options</h3>${C.optionsPour(type.pc).map(o => `<div class="opt"><span>${o.n}</span><div class="chips">${o.v.map(v => `<button data-act="option" data-m="${esc(m.id)}" data-cmd="${esc(cmdId || '')}" data-k="${o.k}" data-v="${esc(v)}" aria-pressed="${(opts[o.k] || o.v[0]) === v}" ${cmd ? '' : 'disabled'}>${esc(v)}</button>`).join('')}</div></div>`).join('')}
+        ${!cmd ? '<p class="small">Les options se choisissent une fois le modèle attaché à une commande.</p>' : ''}
+        <h3>Tissus conseillés</h3><div class="swl">${(m.conseilles || []).map(tissu).filter(Boolean).map(t => `<figure><span class="sw big" style="${swatch(t)}"></span><figcaption>${esc(t.nom)}</figcaption></figure>`).join('') || '<span class="small">—</span>'}</div>
+        ${ui.pres ? '' : `<p class="small">Façon : ${money(m.facon)}</p>`}
+        <div class="acts"><button class="btn p big" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="${esc(cmdId || '')}">${cmd && cmd.modele === m.id ? 'Continuer' : 'Je choisis ce modèle'}</button></div></div></div></div>`;
+  }
+  function defautsOptions(m) { const t = C.TYPES.find(x => x.id === m.type); return Object.fromEntries(C.optionsPour(t ? t.pc : []).map(o => [o.k, (m.defauts || {})[o.k] || o.v[0]])); }
+
+  // ---------- commande ----------
+  const ETAPES = [['modele', 'Modèle'], ['mesures', 'Mesures'], ['tissu', 'Tissu'], ['recap', 'Récapitulatif'], ['metrage', 'Métrage'], ['patron', 'Patron'], ['coupe', 'Coupe']];
+  function etapeCourante(c) {
+    if (!c.modele) return 'modele';
+    if (!c.mesure) return 'mesures';
+    if (!c.tissu) return 'tissu';
+    if (c.statut === 'mesures prises' || c.statut === 'brouillon') return 'recap';
+    if (c.statut === 'tissu réservé') return 'patron';
+    return 'coupe';
+  }
+  function stepper(c, et) {
+    const i0 = ETAPES.findIndex(e => e[0] === etapeCourante(c));
+    return `<ol class="steps">${ETAPES.map(([k, n], i) => { const ok = i < i0 || (i <= i0 && k !== et), href = k === 'modele' ? `#/magazine/${c.id}` : `#/cmd/${c.id}/${k}`;
+      return `<li class="${k === et ? 'on' : ok ? 'ok' : ''}">${i <= Math.max(i0, ETAPES.findIndex(e => e[0] === et)) || c.statut !== 'brouillon' ? `<a href="${href}">` : '<span>'}<i>${i + 1}</i>${n}${i <= Math.max(i0, ETAPES.findIndex(e => e[0] === et)) || c.statut !== 'brouillon' ? '</a>' : '</span>'}</li>`; }).join('')}</ol>`;
+  }
+  function vCommande(id, et) {
+    const c = S.get('commandes', id); if (!c) return '<div class="band"><div class="empty">Commande introuvable.</div></div>';
+    if (!et) { const e = etapeCourante(c); if (e === 'modele') { setTimeout(() => go('magazine/' + id)); return ''; } et = e; }
+    const cl = client(c.client), m = modele(c.modele);
+    const tete = `<div class="chead"><div><p class="kick">${ui.pres ? 'Votre commande' : esc(c.id) + ' · ' + esc(c.statut)}</p><h1>${esc(cl ? cl.nom : '')}${m ? ' · ' + esc(m.nom) : ''}</h1></div>${ui.pres ? '' : `<a class="btn ghost" href="#/client/${esc(c.client)}">Fiche client</a>`}</div>${stepper(c, et)}`;
+    const corps = {mesures: () => vMesures(c), tissu: () => vTissus(c), recap: () => vRecap(c), metrage: () => vMetrage(c), patron: () => vPatron(c), coupe: () => vCoupe(c)}[et];
+    return `<div class="band cmd">${tete}${corps ? corps() : ''}</div>`;
+  }
+
+  // ---------- E5 Mesures ----------
+  function initMes(cl, c) {
+    const pcs = c ? C.TYPES.find(t => t.id === modele(c.modele)?.type)?.pc || ['v', 'g', 'p'] : ['v', 'g', 'p'];
+    const ref = c && c.mesure ? S.get('mesures', c.mesure) : dernierePrise(cl.id);
+    ui.mes = {fraiche: true, cle: (c ? c.id : '') + '|' + cl.id, cl: cl.id, cmd: c ? c.id : null, pcs, v: {...(ref ? ref.v : {})}, i: 0, depuis: ref ? ref.date : null, com: '', saisie: ''};
+  }
+  function vMesures(c, clId) {
+    const cl = client(c ? c.client : clId); if (!cl) return '<div class="empty">Client introuvable.</div>';
+    if (!ui.mes || ui.mes.cle !== (c ? c.id : '') + '|' + cl.id) initMes(cl, c);
+    const M = ui.mes, list = C.mesuresPour(M.pcs), n = list.length, fin = M.i >= n, x = list[Math.min(M.i, n - 1)];
+    const ctl = C.controles(M.v, M.pcs), ctlK = new Set(ctl.filter(e => !e.manque).map(e => e.k));
+    const side = `<ol class="mlist">${list.map((m, i) => `<li><button data-act="mesI" data-v="${i}" class="${i === M.i ? 'on' : ''} ${ctlK.has(m.k) ? 'bad' : num(M.v[m.k]) ? 'ok' : ''}"><span>${m.n}${m.opt ? ' <small>(facultatif)</small>' : ''}</span><b>${num(M.v[m.k]) ? f1(M.v[m.k]) : '—'}</b></button></li>`).join('')}
+      <li><button data-act="mesI" data-v="${n}" class="${fin ? 'on' : ''}"><span>Récapitulatif</span><b>✓</b></button></li></ol>`;
+    const entete = c ? '' : `<div class="hrow"><div><p class="kick">Prise de mesures</p><h1>${esc(cl.nom)}</h1></div><a class="btn ghost" href="#/client/${esc(cl.id)}">Fiche client</a></div>`;
+    if (!cl.consentement) return entete + `<div class="card pad"><h2>Consentement du client</h2><p>Avant d'enregistrer des mesures, le client doit accepter qu'elles soient gardées sur cette tablette.</p><button class="btn p big" data-act="consent" data-id="${esc(cl.id)}" data-v="1">Le client accepte</button></div>`;
+    let centre;
+    if (fin) {
+      const aisM = c ? modele(c.modele)?.aisances || {} : {}, aisC = c ? c.aisances || {} : {};
+      centre = `<div class="mfin"><h2>Récapitulatif</h2>${M.depuis ? `<p class="small">Valeurs reprises de la prise du ${dateFr(M.depuis)}, modifiables.</p>` : ''}
+        ${ctl.length ? `<ul class="alerts">${ctl.map(e => `<li class="${e.grave ? 'grave' : ''}">${esc(e.msg)}</li>`).join('')}</ul>` : '<p class="okmsg">Toutes les mesures sont cohérentes.</p>'}
+        ${c && M.pcs.includes('p') ? `<h3>Aisances de ce client <small>(cm, ajoutées aux valeurs par défaut du modèle)</small></h3><div class="form">${[['taille', 'Aisance à la taille'], ['bassin', 'Aisance au bassin']].map(([k, nn]) => `<label>${nn} <small>(modèle : ${f1(aisM[k] || 0)})</small><input data-ais="${k}" inputmode="decimal" value="${esc(aisC[k] ?? '')}" placeholder="0"></label>`).join('')}</div>` : ''}
+        <label class="w">Commentaire<textarea id="mescom" rows="2">${esc(M.com)}</textarea></label>
+        <div class="acts"><button class="btn p big" data-act="mesSave" ${ctl.some(e => e.manque) ? 'disabled' : ''}>Enregistrer la prise de mesures</button></div>
+        ${ctl.some(e => e.manque) ? '<p class="small">Complétez les mesures obligatoires pour enregistrer.</p>' : ''}</div>`;
+    } else {
+      const val = M.saisie !== '' ? M.saisie : num(M.v[x.k]) ? String(M.v[x.k]).replace('.', ',') : '';
+      const bad = C.controles({...M.v}, M.pcs).filter(e => e.k === x.k && !e.manque);
+      centre = `<div class="mone"><div class="fig"><svg viewBox="0 0 200 410" aria-hidden="true">${C.SILHOUETTE}<g class="mk on">${x.sh}</g></svg></div>
+        <div class="mval"><p class="kick">Mesure ${M.i + 1} sur ${n}</p><h2>${x.n}</h2><p class="tip">${esc(x.tip)}</p>
+        <div class="disp ${bad.length ? 'bad' : ''}"><span id="mdisp">${esc(val) || '<i>…</i>'}</span> cm</div>
+        <p class="warn" id="mwarn">${bad.map(e => esc(e.msg)).join('<br>')}</p>
+        <div class="keys np">${['7', '8', '9', '4', '5', '6', '1', '2', '3', ',5', '0', 'x'].map(k => `<button data-act="mesK" data-v="${k}">${k === 'x' ? '⌫' : k === ',5' ? '½' : k}</button>`).join('')}</div>
+        <div class="acts"><button class="btn big" data-act="mesNav" data-v="-1" ${M.i ? '' : 'disabled'}>‹ Précédente</button><button class="btn p big" data-act="mesNav" data-v="1">${M.i < n - 1 ? 'Suivante ›' : 'Récapitulatif ›'}</button></div></div></div>`;
+    }
+    return entete + `<div class="mes">${side}${centre}</div>`;
+  }
+  function mesValide() { // enregistre la saisie en cours dans ui.mes.v
+    const M = ui.mes; if (!M || M.saisie === '') return;
+    const list = C.mesuresPour(M.pcs), x = list[M.i]; if (!x) return;
+    const v = num(M.saisie); if (v) M.v[x.k] = v; else delete M.v[x.k];
+    M.saisie = '';
+  }
+  function mesTouche(k) {
+    const M = ui.mes, list = C.mesuresPour(M.pcs), x = list[M.i];
+    let s = M.saisie !== '' ? M.saisie : num(M.v[x.k]) ? String(M.v[x.k]).replace('.', ',') : '';
+    if (M.fraiche && /^\d$/.test(k)) s = '';
+    M.fraiche = false;
+    if (k === 'x') s = s.slice(0, -1);
+    else if (k === ',5') s = (s.replace(/,.*$/, '') || '0') + ',5';
+    else if (s.includes(',')) return; // demi-centimètre au plus
+    else if (s.length < 3) s = (s === '0' ? '' : s) + k;
+    M.saisie = s || '';
+    if (!s) { delete M.v[x.k]; M.saisie = ''; } else M.v[x.k] = num(s);
+    M.saisie = '';
+    render();
+  }
+
+  // ---------- E6 Tissus ----------
+  function besoin(c, t) { return K.metrage(K.contexte(c), t, D.atelier, true); }
+  function vTissus(c) {
+    const ctx = K.contexte(c), m = ctx.modele;
+    const list = D.tissus.map(t => { const b = besoin(c, t), st = S.stockTissu(t.id); return {t, b, st, ok: st.maxRouleau >= b.metres, cons: (m.conseilles || []).includes(t.id)}; })
+      .filter(x => (!ui.tf.col || x.t.couleur === ui.tf.col) && (!ui.tf.mot || x.t.motif === ui.tf.mot) && (!ui.tf.prix || (ui.tf.prix === 'bas' ? x.t.prixVente <= 50 : x.t.prixVente > 50)))
+      .sort((a, b) => (b.ok - a.ok) || (b.cons - a.cons) || a.t.nom.localeCompare(b.t.nom));
+    const cols = [...new Set(D.tissus.map(t => t.couleur).filter(Boolean))], mots = [...new Set(D.tissus.map(t => t.motif))];
+    const chips = (k, vals) => `<div class="chips">${[['', 'Tous'], ...vals].map(([v, n]) => `<button data-act="tf" data-k="${k}" data-v="${esc(v)}" aria-pressed="${ui.tf[k] === v}">${esc(n)}</button>`).join('')}</div>`;
+    const sel = tissu(c.tissu);
+    return `<div class="tis"><div><div class="magf">${chips('col', cols.map(x => [x, x]))}${chips('mot', mots.map(x => [x, x]))}${chips('prix', [['bas', 'Jusqu\'à 50 ' + (D.atelier.devise || '€') + '/m'], ['haut', 'Plus de 50 ' + (D.atelier.devise || '€') + '/m']])}</div>
+      <div class="tgrid">${list.map(({t, b, st, ok, cons}) => `<button class="tcard ${ok ? '' : 'off'} ${c.tissu === t.id ? 'sel' : ''}" data-act="${ok ? 'choisirTissu' : ''}" data-id="${esc(t.id)}" ${ok ? '' : 'aria-disabled="true"'}>
+        <span class="sw" style="${swatch(t)}"></span>${cons ? '<span class="badge">Conseillé</span>' : ''}
+        <b>${esc(t.nom)}</b><small>${esc(t.composition)} · ${esc(t.motif)}${t.poids ? ' · ' + t.poids + ' g/m²' : ''}</small>
+        <small>${money(t.prixVente)} le mètre${ui.pres ? '' : ` · laize ${t.laize} cm`}</small>
+        <small class="${ok ? 'okc' : 'ko'}">${ok ? (ui.pres ? 'Disponible' : `Besoin ≈ ${f1(b.metres)} m · ${f1(st.dispo)} m dispo`) : 'Stock insuffisant'}</small></button>`).join('') || '<div class="empty">Aucun tissu pour ces filtres.</div>'}</div></div>
+      <aside class="apercu"><h2>Aperçu</h2><div class="pview"><canvas id="pcan" width="720" height="900" aria-label="Aperçu du tissu sur le modèle"></canvas><img id="pimg" alt="" src="${esc(photoModele(m))}"></div>
+        <div class="chips"><button data-act="vue" data-v="porte" aria-pressed="${ui.vue !== 'etoffe'}">Porté</button><button data-act="vue" data-v="etoffe" aria-pressed="${ui.vue === 'etoffe'}">Étoffe</button></div>
+        ${sel ? `<p><b>${esc(sel.nom)}</b><br><small>${esc(sel.composition)}</small></p><a class="btn p big w" href="#/cmd/${esc(c.id)}/recap">Continuer ›</a>` : '<p class="small">Touchez un tissu pour le voir sur le modèle.</p>'}</aside></div>`;
+  }
+  const SCENE = {'2p': 'costumes', '3p': 'costumes', veste: 'vestes', pantalon: 'pantalons', gilet: 'gilets'};
+  let photoEng = null;
+  function apercu(c) {
+    const cv = $('pcan'), t = tissu(c.tissu), m = modele(c.modele); if (!cv) return;
+    const img = $('pimg');
+    if (!t) { cv.hidden = true; return; }
+    const scene = ui.vue === 'etoffe' ? 'etoffe' : SCENE[m.type] || 'etoffe';
+    // l'aperçu n'existe que pour les photos préparées (scènes) : sinon on montre la photo du modèle et l'échantillon
+    const charge = () => window.AtelierPhoto ? Promise.resolve() : new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'vendor/atelierphoto.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
+    charge().then(() => {
+      photoEng = window.AtelierPhoto.create(cv, {texUrl: id => S.urlConnue(tissu(id)?.photo) || 'fab/' + id + '.jpg'});
+      return photoEng.show(scene, t.id);
+    }).then(ok => { if (ok) { cv.hidden = false; if (img) img.hidden = true; } }).catch(() => { cv.hidden = true; });
+  }
+
+  // ---------- E7 Récapitulatif ----------
+  function vRecap(c) {
+    const ctx = K.contexte(c), m = ctx.modele, t = tissu(c.tissu);
+    if (!t) return '<div class="empty">Choisissez d\'abord un tissu.</div>';
+    const b = K.metrage(ctx, t), pr = K.prix(c.metrageRetenu || b.metres, t, m), valide = c.statut !== 'brouillon' && c.statut !== 'mesures prises';
+    const opts = C.optionsPour(ctx.pcs);
+    return `<div class="recap"><div class="ph" style="background-image:url('${esc(photoModele(m))}')"></div><div>
+      <h2>${esc(m.nom)}</h2><dl class="dl">${opts.map(o => `<dt>${o.n}</dt><dd>${esc(c.options[o.k] || o.v[0])}</dd>`).join('')}
+      <dt>Tissu</dt><dd><span class="sw sm" style="${swatch(t)}"></span> ${esc(t.nom)}</dd>
+      ${ui.pres ? '' : `<dt>Métrage</dt><dd>${f1(c.metrageRetenu || b.metres)} m <small>(${b.detail.map(x => C.PIECES[x.pc].toLowerCase() + ' ' + f1(x.m) + ' m' + (x.methode === 'estimation' ? ' estimé' : '')).join(', ')})</small></dd>`}</dl>
+      <div class="prix"><span>Prix indicatif</span><b>${money(pr.client)}</b><small>${D.atelier.prixClient === 'tissu' ? 'tissu seul' : `tissu ${money(pr.tissu)} + façon ${money(pr.facon)}`}</small></div>
+      ${valide ? `<p class="okmsg">Commande validée le ${dateFr(c.valide)}. Tissu réservé : ${ui.pres ? 'oui' : f1(c.reserve || c.sorti) + ' m'}.</p>${ui.pres ? '<button class="btn p big" data-act="finPres">Fin de la présentation</button>' : `<a class="btn p big" href="#/cmd/${esc(c.id)}/metrage">Métrage et plan de coupe ›</a>`}`
+        : `<button class="btn p big" data-act="valider" data-id="${esc(c.id)}">Valider la commande et réserver le tissu</button><p class="small">Le métrage est réservé sur un rouleau dès la validation. Il sera sorti du stock à la coupe.</p>`}
+      </div></div>`;
+  }
+
+  // ---------- E8 Métrage et plan de coupe ----------
+  function vMetrage(c) {
+    const ctx = K.contexte(c), t = tissu(c.tissu); if (!t) return '<div class="empty">Pas encore de tissu.</div>';
+    const b = K.metrage(ctx, t), rl = S.get('rouleaux', c.rouleau), autres = D.rouleaux.filter(r => r.tissu === t.id && (r.id === c.rouleau || S.dispo(r) > 0));
+    const p = b.plan;
+    return `<div class="cols2 wide"><section>${p ? `<h2>Plan de coupe du pantalon</h2><div class="plan">${window.Metrage.svg(p)}</div>
+        <p class="small">Pièces posées sur une épaisseur, endroit dessus. ↔ : pièce de la paire (retournée). ↻ : pièce tournée de 180°${t.sens ? ' (interdit ici : tissu avec sens)' : ''}. Trait rouge : fin de la longueur posée.</p>
+        <div class="acts"><button class="btn" data-act="pdfPlan" data-id="${esc(c.id)}">Imprimer le plan de coupe (A4)</button></div>` : '<div class="empty">Plan de coupe disponible pour le pantalon (veste et gilet : estimation en attendant leurs gabarits, V2).</div>'}</section>
+      <section class="card pad"><h2>Métrage</h2><table class="tbl"><tbody>${b.detail.map(x => `<tr><td>${C.PIECES[x.pc]}</td><td class="n">${f1(x.m)} m</td><td><small>${x.methode === 'placement' ? 'placement automatique' : 'estimation (tableau)'}</small></td></tr>`).join('')}
+        <tr class="tot"><td>Calculé</td><td class="n">${f1(b.metres)} m</td><td></td></tr></tbody></table>
+        ${p ? `<dl class="dl sm"><dt>Laize</dt><dd>${t.laize} cm</dd><dt>Longueur posée</dt><dd>${f1(p.longueur)} cm + ${f1(p.opts.marge)} cm de sécurité</dd><dt>Surface</dt><dd>${f2(p.surface)} m²</dd><dt>Chute</dt><dd>${Math.round(p.chute * 100)} %</dd><dt>Raccord</dt><dd>${t.raccord ? t.raccord + ' cm' : 'aucun'}</dd></dl>` : ''}
+        <label>Métrage retenu (m)<input id="retenu" inputmode="decimal" value="${esc(String(c.metrageRetenu ?? b.metres).replace('.', ','))}"></label>
+        <label>Rouleau<select id="rouleau">${autres.map(r => `<option value="${esc(r.id)}" ${r.id === c.rouleau ? 'selected' : ''}>${esc(r.id)} · ${esc(r.emplacement || '—')} · ${f1(S.dispo(r) + (r.id === c.rouleau ? c.reserve || 0 : 0))} m dispo</option>`).join('')}</select></label>
+        <button class="btn p big w" data-act="retenir" data-id="${esc(c.id)}" ${c.sorti ? 'disabled' : ''}>Enregistrer et réserver</button>
+        <p class="small">Calculé : ${f1(c.metrageCalc ?? b.metres)} m · retenu : ${f1(c.metrageRetenu ?? b.metres)} m${rl ? ' · réservé sur ' + esc(rl.id) + ' : ' + f1(c.reserve) + ' m' : ''}${c.sorti ? ' · sorti : ' + f1(c.sorti) + ' m' : ''}.</p>
+        <a class="btn big w" href="#/cmd/${esc(c.id)}/patron">Patron ›</a></section></div>`;
+  }
+
+  // ---------- E9 Patron ----------
+  function patInit(c) {
+    const ctx = K.contexte(c), base = C.optionsPantalon(c.options, ctx.modele, ctx.mes);
+    ui.pat = {cmd: c.id, ...base, couture: D.atelier.couture || 1, ...(c.patronOpts || {}), mode: 'imp', piece: 0, step: 0, sortie: 'traceur'};
+  }
+  function patCalc(c) {
+    const ctx = K.contexte(c), P = ui.pat, m = ctx.mes;
+    if (!K.mesuresOk(ctx, 'p')) return null;
+    return window.Patron.pantalon({taille: num(m.taille) + (+ctx.ais.taille || 0), bassin: num(m.bassin) + (+ctx.ais.bassin || 0), pantalon: num(m.pantalon), entrejambe: num(m.entrejambe), cuisse: num(m.cuisse)},
+      {pinces: +P.pinces, revers: +P.revers, bas: +P.bas, ceinture: +P.ceinture, couture: +P.couture});
+  }
+  function vPatron(c) {
+    const ctx = K.contexte(c);
+    if (!ctx.pcs.includes('p')) return `<div class="empty">Ce modèle (${esc(ctx.type.n.toLowerCase())}) n'a pas encore de gabarit de patron : la veste et le gilet arrivent en V2. Il ne peut pas aller jusqu'à l'impression.</div><a class="btn big" href="#/cmd/${esc(c.id)}/coupe">Coupe ›</a>`;
+    if (!ui.pat || ui.pat.cmd !== c.id) patInit(c);
+    const P = ui.pat, pat = patCalc(c), sel = (id, v, opts) => `<select data-pat="${id}">${opts.map(([a, b]) => `<option value="${a}" ${String(v) === String(a) ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+    const autres = ctx.pcs.filter(p => !C.GABARITS[p]).map(p => C.PIECES[p].toLowerCase());
+    const gen = D.patrons.filter(x => x.commande === c.id).sort((a, b) => b.date.localeCompare(a.date));
+    const form = `<form class="patf" onsubmit="return false">
+      <div class="pmode" role="tablist">${[['imp', 'Patron à imprimer'], ['pas', 'Tracé pas à pas']].map(([k, n]) => `<button role="tab" data-act="pmode" data-v="${k}" aria-selected="${P.mode === k}">${n}</button>`).join('')}</div>
+      <label>Pinces${sel('pinces', P.pinces, [[0, 'Sans pince'], [1, 'Une pince'], [2, 'Deux pinces']])}</label>
+      <label>Bas${sel('revers', P.revers, [[0, 'Sans revers'], [4, 'Revers 4 cm']])}</label>
+      <label>Tour du bas (cm)<input data-pat="bas" inputmode="decimal" value="${esc(P.bas)}"></label>
+      <label>Hauteur de ceinture${sel('ceinture', P.ceinture, [[3.5, '3,5 cm'], [4, '4 cm'], [5, '5 cm (taille haute)']])}</label>
+      <label>Valeurs de couture${sel('couture', P.couture, [[1, '1 cm'], [1.5, '1,5 cm']])}</label>
+      ${P.mode === 'imp' ? `<label>Sortie${sel('sortie', P.sortie, [['traceur', 'Traceur, rouleau ' + (D.atelier.traceur || 91) + ' cm'], ['A0', 'Traceur, feuilles A0'], ['A4', 'Pages A4 à assembler'], ['A3', 'Pages A3 à assembler']])}</label>
+        <button class="btn p big w" data-act="imprimerPatron" data-id="${esc(c.id)}" ${pat ? '' : 'disabled'}>${P.sortie === 'traceur' || P.sortie === 'A0' ? 'Enregistrer le PDF pour le traceur' : 'Imprimer le patron'}</button>
+        ${(P.sortie === 'traceur' || P.sortie === 'A0') ? `<button class="btn w" data-act="partagerPatron" data-id="${esc(c.id)}" ${pat ? '' : 'disabled'}>Envoyer vers l'ordinateur…</button>` : ''}`
+        : `<button class="btn p big w" data-act="imprimerFiche" data-id="${esc(c.id)}" ${pat ? '' : 'disabled'}>Imprimer la fiche de cotes</button>`}
+      <p class="small">Aisances du client : taille ${f1(ctx.ais.taille)} cm, bassin ${f1(ctx.ais.bassin)} cm (<a href="#/cmd/${esc(c.id)}/mesures">modifier</a>). Imprimez à 100 % et vérifiez le carré de 10 cm. Patron de base à valider par une toile.</p>
+      ${autres.length ? `<p class="small">${esc(autres.join(' et '))} : gabarit en V2, pas encore imprimable.</p>` : ''}
+      ${gen.length ? `<p class="small">Déjà généré : ${gen.slice(0, 3).map(g => dateFr(g.date) + ' ' + heureFr(g.date) + ' (' + esc(g.format) + ', gabarit ' + esc(g.gabarit) + ')').join(' · ')}</p>` : ''}</form>`;
+    let vue;
+    if (!pat) vue = `<div class="empty">Mesures du pantalon incomplètes ou incohérentes. <a href="#/cmd/${esc(c.id)}/mesures">Revoir les mesures</a>.</div>`;
+    else if (P.mode === 'pas') vue = pasApas(pat);
+    else { const k = pat.checks;
+      vue = `<div class="patsvg">${window.Patron.svg(pat, {grid: true, client: client(c.client)?.nom, ref: c.id})}</div>
+        <dl class="dl sm"><dt>Bassin du patron</dt><dd>${f1(k.bassin)} cm <small>aisance ${f1(k.aisanceBassin)} cm</small></dd><dt>Cuisse du patron</dt><dd>${f1(k.cuisse)} cm ${k.cuisseMesure ? `<small>aisance ${f1(k.aisanceCuisse)} cm</small>` : ''}</dd>
+        <dt>Montant</dt><dd>${f1(k.montant)} cm</dd><dt>Couture de côté</dt><dd>devant ${f1(k.cote[0])} · dos ${f1(k.cote[1])} cm</dd><dt>Entrejambe</dt><dd>devant ${f1(k.entrejambe[0])} · dos ${f1(k.entrejambe[1])} cm</dd></dl>
+        ${k.elargi ? `<p class="small">La fourche a été élargie de ${f1(k.elargi)} cm pour respecter le tour de cuisse.</p>` : ''}`; }
+    return `<div class="patw">${form}<div class="patv">${vue}</div></div>`;
+  }
+  function pasApas(pat) {
+    const P = ui.pat, E = window.Patron.etapes(pat), pc = E[P.piece] || E[0], n = pc.steps.length, k = Math.min(P.step, n), st = pc.steps[k];
+    return `<div class="chips">${E.map((x, i) => `<button data-act="ppiece" data-v="${i}" aria-pressed="${i === P.piece}">${x.nom}</button>`).join('')}</div>
+      <div class="pstep"><div class="psch">${window.Patron.etapeSvg(pc, k)}</div><div><p class="kick">${k < n ? `Étape ${k + 1} sur ${n}` : 'Récapitulatif'}</p><h3>${k < n ? esc(st.titre) : esc(pc.nom) + ' : toutes les cotes'}</h3>
+      ${k < n ? `<p>${esc(st.texte).replace(/\b([a-m]) = ([\d,]+ cm)/g, '<b class="lt">$1</b> = <b>$2</b>')}</p>` : `<table class="tbl"><tbody>${pc.cotes.map(x => `<tr><td><b class="lt">${x.l}</b></td><td class="n">${f1(x.v)} cm</td><td>${esc(x.d)}</td></tr>`).join('')}</tbody></table>`}
+      <div class="acts"><button class="btn big" data-act="pstep" data-v="-1" ${k === 0 ? 'disabled' : ''}>‹ Précédente</button><button class="btn p big" data-act="pstep" data-v="1">${k < n - 1 ? 'Suivante ›' : k === n - 1 ? 'Récapitulatif ›' : P.piece < E.length - 1 ? E[P.piece + 1].nom + ' ›' : 'Revoir le devant'}</button></div></div></div>`;
+  }
+  function genererPatron(c, partage) {
+    const pat = patCalc(c); if (!pat) return;
+    const P = ui.pat, cl = client(c.client), info = {client: cl ? cl.nom : '', ref: c.id, titre: 'Patron de pantalon · ' + (modele(c.modele)?.nom || '')};
+    let bytes, msg;
+    if (P.sortie === 'traceur') {
+      const larg = +D.atelier.traceur || 91;
+      const r = window.Metrage.placer(pat.pieces.map(p => ({id: p.id, nom: p.nom, poly: p.cut, n: 1})), {laize: larg, lisiere: 1, ecart: 1.5, marge: 0, arrondi: 1, sens: true});
+      if (r.horsLaize.length) { toast('Pièce trop large pour le rouleau de ' + larg + ' cm : ' + r.horsLaize.join(', ') + '. Choisissez les feuilles A0.'); return; }
+      bytes = window.Patron.pdfRoll(window.Patron.place(pat, r.places), {...info, largeur: larg, gabarit: window.Patron.version});
+      msg = sortie(bytes, `Patron ${c.id} ${info.client} traceur ${larg}cm`, partage ? 'partager' : 'enregistrer');
+    } else if (P.sortie === 'A0') {
+      bytes = window.Patron.pdf(pat, {...info, page: 'A0'});
+      msg = sortie(bytes, `Patron ${c.id} ${info.client} A0`, partage ? 'partager' : 'enregistrer');
+    } else {
+      bytes = window.Patron.pdf(pat, {...info, page: P.sortie});
+      msg = sortie(bytes, `Patron ${c.id} ${info.client}`, 'imprimer', P.sortie);
+    }
+    S.ajout('patrons', {commande: c.id, gabarit: window.Patron.version, date: new Date().toISOString(), format: P.sortie === 'traceur' ? 'traceur ' + (D.atelier.traceur || 91) + ' cm' : P.sortie,
+      params: {pinces: P.pinces, revers: P.revers, bas: P.bas, ceinture: P.ceinture, couture: P.couture}, mesure: c.mesure, aisances: K.contexte(c).ais});
+    S.maj('commandes', c.id, {patronOpts: {pinces: P.pinces, revers: P.revers, bas: P.bas, ceinture: P.ceinture, couture: P.couture}});
+    if (c.statut === 'tissu réservé') statut(c, 'patron imprimé');
+    toast(msg); render();
+  }
+
+  // ---------- Coupe ----------
+  function vCoupe(c) {
+    const rl = S.get('rouleaux', c.rouleau), t = tissu(c.tissu), i = C.STATUTS.indexOf(c.statut);
+    return `<div class="cols2"><section class="card pad"><h2>Coupe du tissu</h2>
+      ${c.sorti ? `<p class="okmsg">Tissu coupé : ${f1(c.sorti)} m sortis du rouleau ${esc(c.rouleau)} le ${dateFr(c.coupe)}.</p>`
+        : rl ? `<dl class="dl sm"><dt>Tissu</dt><dd>${esc(t?.nom)}</dd><dt>Rouleau</dt><dd>${esc(rl.id)} · ${esc(rl.emplacement || '—')}</dd><dt>Réservé</dt><dd>${f1(c.reserve)} m</dd></dl>
+          <label>Métrage réellement coupé (m)<input id="coupeQ" inputmode="decimal" value="${esc(String(c.metrageRetenu ?? c.reserve).replace('.', ','))}"></label>
+          <button class="btn p big w" data-act="couper" data-id="${esc(c.id)}">Tissu coupé : sortir du stock</button>` : '<div class="empty">Aucun tissu réservé : validez d\'abord la commande.</div>'}</section>
+      <section class="card pad"><h2>Suivi de la commande</h2><div class="chips col">${C.STATUTS.map((s, k) => `<button data-act="statut" data-id="${esc(c.id)}" data-v="${s}" aria-pressed="${c.statut === s}" ${k < 4 && k !== i ? 'disabled' : ''}>${s}</button>`).join('')}</div>
+      <p class="small">Les premières étapes avancent seules (mesures, réservation, impression). Choisissez ici essayage, terminé, livré.</p>
+      ${c.sorti ? '' : `<button class="link danger" data-act="annuler" data-id="${esc(c.id)}">Annuler la commande${c.reserve ? ' (libère le tissu réservé)' : ''}</button>`}</section></div>`;
+  }
+  function statut(c, s) { S.maj('commandes', c.id, {statut: s, historique: [...(c.historique || []), {statut: s, date: new Date().toISOString()}]}); }
+
+  // ---------- E10 Stock ----------
+  function vStock() {
+    return `<div class="band"><div class="hrow"><h1>Tissus et stock</h1><button class="btn p big" data-act="nouveauTissu">＋ Nouveau tissu</button></div>
+      <div class="tscroll"><table class="tbl stock"><thead><tr><th></th><th>Tissu</th><th>Laize</th><th>Motif</th><th>Rouleaux</th><th class="n">Restant</th><th class="n">Réservé</th><th class="n">Disponible</th><th class="n">Vente / achat</th></tr></thead><tbody>
+      ${D.tissus.map(t => { const s = S.stockTissu(t.id), bas = s.dispo < (+t.seuil || 0);
+        return `<tr data-act="ouvrirTissu" data-id="${esc(t.id)}" class="clk"><td><span class="sw sm" style="${swatch(t)}"></span></td><td><b>${esc(t.nom)}</b><br><small>${esc(t.ref)} · ${esc(t.composition)}</small></td><td>${t.laize} cm</td><td>${esc(t.motif)}${t.raccord ? ' · ' + t.raccord + ' cm' : ''}${t.sens ? ' · sens' : ''}</td>
+          <td>${s.rouleaux.length}</td><td class="n">${f1(s.restant)} m</td><td class="n">${f1(s.reserve)} m</td><td class="n ${bas ? 'ko' : ''}">${f1(s.dispo)} m${bas ? ' ⚠' : ''}</td><td class="n">${money(t.prixVente)} / ${money(t.prixAchat)}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+  }
+  function vTissuAdmin(id) {
+    const t = id === 'nouveau' ? null : tissu(id); if (id !== 'nouveau' && !t) return '<div class="band"><div class="empty">Tissu introuvable.</div></div>';
+    const v = t || {ref: '', nom: '', composition: '', poids: '', laize: 150, motif: 'uni', raccord: 0, sens: false, prixVente: '', prixAchat: '', couleur: '', seuil: 3};
+    const rs = t ? D.rouleaux.filter(r => r.tissu === t.id) : [], mv = t ? D.mouvements.filter(m => rs.some(r => r.id === m.rouleau)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30) : [];
+    const champ = (k, n, type = 'text', ex = '') => `<label>${n}<input name="${k}" type="${type}" ${type === 'number' ? 'step="any" inputmode="decimal"' : ''} value="${esc(v[k])}" ${ex}></label>`;
+    return `<div class="band"><a class="back" href="#/stock">‹ Tissus</a><h1>${t ? esc(t.nom) : 'Nouveau tissu'}</h1>
+      <div class="cols2 wide"><form class="card pad form" id="ftissu" onsubmit="return false">
+        <div class="phedit"><span class="sw xl" style="${swatch(t)}"></span><label class="btn">Photo du tissu<input type="file" accept="image/*" id="tphoto" hidden></label></div>
+        ${champ('ref', 'Référence', 'text', 'required')}${champ('nom', 'Nom', 'text', 'required')}${champ('composition', 'Composition')}${champ('couleur', 'Couleur')}
+        ${champ('poids', 'Poids (g/m²)', 'number')}${champ('laize', 'Laize (cm)', 'number', 'required')}
+        <label>Motif<select name="motif">${['uni', 'rayé', 'carreaux'].map(x => `<option ${v.motif === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${champ('raccord', 'Raccord du motif (cm)', 'number')}
+        <label class="chk"><input type="checkbox" name="sens" ${v.sens ? 'checked' : ''}> Tissu avec sens (velours, flanelle brossée…)</label>
+        ${champ('prixVente', 'Prix de vente au mètre', 'number')}${champ('prixAchat', 'Prix d\'achat au mètre', 'number')}${champ('seuil', 'Seuil d\'alerte (m)', 'number')}
+        <button class="btn p big w" data-act="enregTissu" data-id="${esc(t ? t.id : '')}">Enregistrer</button></form>
+      ${t ? `<section><h2>Rouleaux</h2><table class="tbl"><thead><tr><th>Rouleau</th><th>Emplacement</th><th class="n">Initial</th><th class="n">Restant</th><th class="n">Réservé</th><th>Inventaire</th></tr></thead><tbody>
+        ${rs.map(r => `<tr><td>${esc(r.id)}</td><td>${esc(r.emplacement)}</td><td class="n">${f1(r.initial)} m</td><td class="n">${f1(r.restant)} m</td><td class="n">${f1(r.reserve)} m</td><td><span class="inl"><input data-inv="${esc(r.id)}" inputmode="decimal" placeholder="compté" aria-label="Métrage compté"><button class="btn" data-act="inventaire" data-id="${esc(r.id)}">Corriger</button></span></td></tr>`).join('') || '<tr><td colspan="6">Aucun rouleau.</td></tr>'}</tbody></table>
+        <h3>Entrée de stock (nouveau rouleau)</h3><div class="inl"><input id="nrM" inputmode="decimal" placeholder="Métrage (m)"><input id="nrE" placeholder="Emplacement"><button class="btn p" data-act="entree" data-id="${esc(t.id)}">Ajouter le rouleau</button></div>
+        <h3>Mouvements</h3><table class="tbl"><tbody>${mv.map(m => `<tr><td>${dateFr(m.date)}</td><td>${esc(m.rouleau)}</td><td>${esc(m.type)}</td><td class="n">${m.qte > 0 ? '+' : ''}${f1(m.qte)} m</td><td><small>${esc(m.commande || m.note)}</small></td></tr>`).join('') || '<tr><td>Aucun mouvement.</td></tr>'}</tbody></table></section>` : ''}</div></div>`;
+  }
+
+  // ---------- E11 Réglages ----------
+  function vReglages() {
+    const a = D.atelier;
+    return `<div class="band"><h1>Réglages</h1><div class="cols2 wide">
+      <section class="card pad form"><h2>Atelier</h2>
+        ${[['nom', 'Nom de l\'atelier'], ['tailleur', 'Nom du tailleur (auteur des mesures)'], ['devise', 'Devise']].map(([k, n]) => `<label>${n}<input data-at="${k}" value="${esc(a[k])}"></label>`).join('')}
+        <label>Largeur du rouleau du traceur<select data-at="traceur">${[61, 91, 107, 110, 152].map(w => `<option value="${w}" ${+a.traceur === w ? 'selected' : ''}>${w} cm</option>`).join('')}</select></label>
+        <label>Valeurs de couture<select data-at="couture">${[1, 1.5].map(w => `<option value="${w}" ${+a.couture === w ? 'selected' : ''}>${f1(w)} cm</option>`).join('')}</select></label>
+        <label>Marge de sécurité du métrage (cm)<input data-at="marge" inputmode="decimal" value="${esc(a.marge)}"></label>
+        <label>Lisière perdue, chaque bord (cm)<input data-at="lisiere" inputmode="decimal" value="${esc(a.lisiere)}"></label>
+        <label>Prix montré au client<select data-at="prixClient"><option value="tissu+façon" ${a.prixClient !== 'tissu' ? 'selected' : ''}>Tissu + façon</option><option value="tissu" ${a.prixClient === 'tissu' ? 'selected' : ''}>Tissu seul</option></select></label>
+        <label>Sens d'écriture<select data-at="dir"><option value="ltr" ${a.dir !== 'rtl' ? 'selected' : ''}>Gauche à droite (français)</option><option value="rtl" ${a.dir === 'rtl' ? 'selected' : ''}>Droite à gauche (arabe, essai)</option></select></label>
+        <button class="btn w" data-act="changerPin">Changer le code PIN</button></section>
+      <section><div class="card pad"><h2>Modèles du magazine</h2><div class="ordl">${D.modeles.map(m => `<a class="ord" href="#/reglages/modele/${esc(m.id)}"><span class="sw" style="background-image:url('${esc(photoModele(m))}')"></span><span><b>${esc(m.nom)}</b><small>${esc(C.TYPES.find(t => t.id === m.type)?.n)} · façon ${money(m.facon)}${m.actif === false ? ' · retiré' : ''}</small></span></a>`).join('')}</div>
+        <button class="btn p w" data-act="nouveauModele">＋ Nouveau modèle</button></div>
+        <div class="card pad"><h2>Sauvegarde</h2><p>Dernière sauvegarde : ${a.sauvegarde ? dateFr(a.sauvegarde) + ' à ' + heureFr(a.sauvegarde) : 'jamais'}. ${bridge() ? 'Sauvegarde automatique chaque jour dans Téléchargements/FatyAtelier.' : ''}</p>
+        <div class="acts"><button class="btn p" data-act="sauver">Exporter toutes les données</button><label class="btn">Importer une sauvegarde<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
+        <p class="small">L'export contient les clients, les mesures, les commandes, le stock et les photos, dans un seul fichier.</p>
+        <button class="link danger" data-act="reset">Effacer toutes les données de la tablette</button></div></section></div></div>`;
+  }
+  function vModeleAdmin(id) {
+    const m = modele(id); if (!m) return '<div class="band"><div class="empty">Modèle introuvable.</div></div>';
+    const type = C.TYPES.find(t => t.id === m.type);
+    return `<div class="band"><a class="back" href="#/reglages">‹ Réglages</a><h1>${esc(m.nom)}</h1><div class="cols2 wide">
+      <form class="card pad form" id="fmod" onsubmit="return false">
+        <label>Nom<input name="nom" value="${esc(m.nom)}"></label>
+        <label>Type<select name="type">${C.TYPES.map(t => `<option value="${t.id}" ${m.type === t.id ? 'selected' : ''}>${t.n}</option>`).join('')}</select></label>
+        <label>Coupe<select name="coupe">${C.COUPES.map(t => `<option ${m.coupe === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <fieldset class="w"><legend>Occasions</legend>${C.OCCASIONS.map(o => `<label class="chk"><input type="checkbox" name="occ" value="${o}" ${(m.occasions || []).includes(o) ? 'checked' : ''}> ${o}</label>`).join('')}</fieldset>
+        <label class="w">Description<textarea name="description" rows="3">${esc(m.description)}</textarea></label>
+        <label>Prix de façon<input name="facon" inputmode="decimal" value="${esc(m.facon)}"></label>
+        <label>Aisance taille par défaut (cm)<input name="aisT" inputmode="decimal" value="${esc(m.aisances?.taille ?? 0)}"></label><label>Aisance bassin par défaut (cm)<input name="aisB" inputmode="decimal" value="${esc(m.aisances?.bassin ?? 0)}"></label>
+        <label class="chk"><input type="checkbox" name="tailleHaute" ${m.tailleHaute ? 'checked' : ''}> Pantalon taille haute (ceinture 5 cm, bas 46 cm)</label>
+        <fieldset class="w"><legend>Tissus conseillés</legend>${D.tissus.map(t => `<label class="chk"><input type="checkbox" name="cons" value="${esc(t.id)}" ${(m.conseilles || []).includes(t.id) ? 'checked' : ''}> ${esc(t.nom)}</label>`).join('')}</fieldset>
+        <label class="chk"><input type="checkbox" name="actif" ${m.actif !== false ? 'checked' : ''}> Visible dans le magazine</label>
+        <p class="small">Gabarits : ${type.pc.map(p => C.PIECES[p] + (C.GABARITS[p] ? ' (patron ' + C.GABARITS[p] + ')' : ' (pas de gabarit, V2)')).join(', ')}.</p>
+        <button class="btn p big w" data-act="enregModele" data-id="${esc(m.id)}">Enregistrer</button></form>
+      <section class="card pad"><h2>Photos</h2><div class="gal sm">${(m.photos || []).map((p, i) => `<div class="ph" style="background-image:url('${esc(S.urlConnue(p))}')"><button class="rm" data-act="rmPhoto" data-id="${esc(m.id)}" data-v="${i}" aria-label="Retirer la photo">×</button></div>`).join('')}</div>
+        <label class="btn p">Ajouter une photo<input type="file" accept="image/*" id="mphoto" data-id="${esc(m.id)}" hidden></label><p class="small">Photos portrait, personne portant le costume. Utilisez vos propres photos ou des photos libres de droits.</p></section></div></div>`;
+  }
+
+  // ---------- après rendu : champs liés ----------
+  function apresRendu(route) {
+    const p = route.split('/');
+    const q = $('q'); if (q) q.oninput = () => { ui.q = q.value; render(); const n = $('q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+    document.querySelectorAll('[data-cl]').forEach(i => i.onchange = () => { S.maj('clients', p[1], {[i.dataset.cl]: i.value.trim()}); if (i.dataset.cl === 'nom') render(); });
+    document.querySelectorAll('[data-at]').forEach(i => i.onchange = () => { const k = i.dataset.at, n = ['traceur', 'couture', 'marge', 'lisiere'].includes(k) ? num(i.value) : i.value; S.majAtelier({[k]: n}); toast('Réglage enregistré.'); render(); });
+    document.querySelectorAll('[data-ais]').forEach(i => i.onchange = () => { const c = S.get('commandes', p[1]); const v = String(i.value).trim().replace(',', '.'); S.maj('commandes', c.id, {aisances: {...(c.aisances || {}), [i.dataset.ais]: v === '' ? undefined : +v || 0}}); });
+    const com = $('mescom'); if (com) com.oninput = () => ui.mes.com = com.value;
+    document.querySelectorAll('[data-pat]').forEach(i => i.onchange = () => { const k = i.dataset.pat; ui.pat[k] = k === 'sortie' ? i.value : num(i.value) || (k === 'pinces' || k === 'revers' ? 0 : ui.pat[k]); render(); });
+    const imp = $('imp'); if (imp) imp.onchange = async () => { const f = imp.files[0]; if (!f) return; if (!confirm('Remplacer toutes les données de la tablette par cette sauvegarde ?')) return;
+      try { await S.importer(JSON.parse(await f.text())); await S.precharger(); toast('Sauvegarde importée.'); render(); } catch (e) { toast(e.message || 'Import impossible.'); } };
+    const tp = $('tphoto'); if (tp) tp.onchange = async () => { const f = tp.files[0]; if (!f || p[1] === 'nouveau') { if (p[1] === 'nouveau') toast('Enregistrez d\'abord le tissu.'); return; } const ref = await S.photoAjout(await reduire(f, 1200)); await S.photoUrl(ref); S.maj('tissus', p[1], {photo: ref}); render(); };
+    const mp = $('mphoto'); if (mp) mp.onchange = async () => { const f = mp.files[0]; if (!f) return; const ref = await S.photoAjout(await reduire(f, 1800)); await S.photoUrl(ref); const m = modele(mp.dataset.id); S.maj('modeles', m.id, {photos: [...(m.photos || []), ref]}); toast('Photo ajoutée.'); render(); };
+    if (p[0] === 'cmd' && (p[2] === 'tissu' || (!p[2] && $('pcan')))) apercu(S.get('commandes', p[1]));
+    const page = $('page'); if (page) { let x0 = null; page.ontouchstart = e => x0 = e.touches[0].clientX; page.ontouchend = e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) feuilleter((dx < 0) === (D.atelier.dir !== 'rtl') ? 1 : -1); }; }
+  }
+  function feuilleter(d) { const n = modelesFiltres().length; ui.mag = Math.max(0, Math.min(n - 1, ui.mag + d)); render(); }
+  async function reduire(file, max) {
+    const bmp = await createImageBitmap(file), r = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * r); c.height = Math.round(bmp.height * r); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(ok, 'image/jpeg', .86));
+  }
+  function nouvelleCommande(clId, modeleId) {
+    const a = D.atelier, seq = a.seq || 1; S.majAtelier({seq: seq + 1});
+    const id = 'C-' + new Date().getFullYear() + '-' + String(seq).padStart(4, '0');
+    const m = modeleId && modele(modeleId);
+    S.ajout('commandes', {id, client: clId, modele: m ? m.id : null, options: m ? defautsOptions(m) : {}, mesure: null, tissu: null, rouleau: null, reserve: 0, statut: 'brouillon', historique: [{statut: 'brouillon', date: new Date().toISOString()}]});
+    return id;
+  }
+  function modalClient(apres) {
+    ui.modal = `<h2>Nouveau client</h2><div class="form"><label class="w">Nom et prénom<input id="ncNom" autofocus></label><label>Téléphone<input id="ncTel" type="tel"></label>
+      <label class="chk w"><input type="checkbox" id="ncOk"> Le client accepte que ses coordonnées et ses mesures soient enregistrées sur cette tablette.</label></div>
+      <div class="acts"><button class="btn" data-act="fermer">Annuler</button><button class="btn p big" data-act="creerClient">Créer la fiche</button></div>`;
+    ui.apresClient = apres; render(); setTimeout(() => $('ncNom')?.focus(), 30);
+  }
+  function modalChoixClient(modeleId) {
+    const cl = [...D.clients].sort((a, b) => (b.modifie || b.cree).localeCompare(a.modifie || a.cree)).slice(0, 8);
+    ui.modal = `<h2>Pour quel client ?</h2><div class="ordl">${cl.map(c => `<button class="ord" data-act="pourClient" data-id="${esc(c.id)}" data-m="${esc(modeleId)}"><span><b>${esc(c.nom)}</b><small>${esc(c.tel || '')}</small></span></button>`).join('')}</div>
+      <div class="acts"><button class="btn" data-act="fermer">Annuler</button><button class="btn p" data-act="pourNouveau" data-m="${esc(modeleId)}">＋ Nouveau client</button></div>`;
+    render();
+  }
+
+  // ---------- actions ----------
+  const ACT = {
+    pin: e => pinTouche(e.dataset.v),
+    pinAnnule: () => { ui.apres = null; ui.verrou = false; ui.pin = ''; if (!PRES_OK.test(location.hash.slice(2))) history.back(); render(); },
+    verrouiller: () => { ui.verrou = true; ui.pres = false; render(); },
+    presentation: () => { ui.pres = true; const h = location.hash.slice(2); if (!PRES_OK.test(h)) go('magazine'); else render(); },
+    finPres: () => { const h = location.hash.slice(2); demanderPin(() => { const m = h.match(/^cmd\/([^/]+)/) || h.match(/^(?:magazine|modele\/[^/]+)\/([^/]+)/); if (m && S.get('commandes', m[1])) location.hash = '#/cmd/' + m[1]; }); },
+    fermer: () => { ui.modal = null; render(); },
+    nouveauClient: () => modalClient(id => go('client/' + id)),
+    creerClient: () => { const nom = $('ncNom').value.trim(); if (!nom) { $('ncNom').focus(); return; } const c = S.ajout('clients', {nom, tel: $('ncTel').value.trim(), email: '', morpho: '', notes: '', consentement: $('ncOk').checked ? new Date().toISOString() : null}); ui.modal = null; const f = ui.apresClient; ui.apresClient = null; f(c.id); },
+    consent: e => { const c = client(e.dataset.id); S.maj('clients', c.id, {consentement: e.type === 'checkbox' ? (e.checked ? new Date().toISOString() : null) : new Date().toISOString()}); render(); },
+    supprClient: e => { const c = client(e.dataset.id); if (!confirm(`Supprimer ${c.nom}, ses mesures et ses coordonnées ? Les commandes sont gardées, sans le nom du client.`)) return;
+      D.mesures.filter(m => m.client === c.id).forEach(m => S.suppr('mesures', m.id));
+      D.commandes.filter(x => x.client === c.id).forEach(x => S.maj('commandes', x.id, {client: null, mesure: null, anonyme: true}));
+      S.suppr('clients', c.id); toast('Client supprimé.'); go('clients'); },
+    nouvelleCmd: e => { const id = nouvelleCommande(e.dataset.id); go('magazine/' + id); },
+    filtre: e => { ui.f[e.dataset.k] = e.dataset.v; ui.mag = 0; render(); },
+    mag: e => feuilleter(+e.dataset.v),
+    choisirModele: e => { const mid = e.dataset.id, cid = e.dataset.cmd;
+      if (!cid) { if (ui.pres) { demanderPin(() => modalChoixClient(mid)); return; } modalChoixClient(mid); return; }
+      const c = S.get('commandes', cid), m = modele(mid);
+      if (c.modele !== mid) S.maj('commandes', cid, {modele: mid, options: defautsOptions(m), tissu: (m.conseilles || []).includes(c.tissu) ? c.tissu : c.tissu});
+      if (location.hash.startsWith('#/magazine')) { go('modele/' + mid + '/' + cid); return; }
+      go('cmd/' + cid + '/' + (c.mesure ? 'tissu' : 'mesures')); },
+    pourClient: e => { ui.modal = null; const id = nouvelleCommande(e.dataset.id, e.dataset.m); go('modele/' + e.dataset.m + '/' + id); },
+    pourNouveau: e => { const mid = e.dataset.m; modalClient(cl => { const id = nouvelleCommande(cl, mid); go('modele/' + mid + '/' + id); }); },
+    option: e => { const c = S.get('commandes', e.dataset.cmd); if (!c) return; if (c.modele !== e.dataset.m) S.maj('commandes', c.id, {modele: e.dataset.m, options: defautsOptions(modele(e.dataset.m))}); S.maj('commandes', c.id, {options: {...c.options, [e.dataset.k]: e.dataset.v}}); render(); },
+    mesI: e => { mesValide(); ui.mes.i = +e.dataset.v; ui.mes.fraiche = true; render(); },
+    mesNav: e => { mesValide(); const n = C.mesuresPour(ui.mes.pcs).length; ui.mes.i = Math.max(0, Math.min(n, ui.mes.i + +e.dataset.v)); ui.mes.fraiche = true; render(); },
+    mesK: e => mesTouche(e.dataset.v),
+    mesSave: () => { const M = ui.mes, cl = client(M.cl);
+      if (!cl.consentement) { toast('Le consentement du client est nécessaire.'); return; }
+      const v = Object.fromEntries(Object.entries(M.v).filter(([, x]) => num(x)));
+      const pr = S.ajout('mesures', {client: cl.id, date: new Date().toISOString(), auteur: D.atelier.tailleur, v, commentaire: M.com || ''});
+      if (M.cmd) { const c = S.get('commandes', M.cmd); S.maj('commandes', c.id, {mesure: pr.id}); if (c.statut === 'brouillon') statut(c, 'mesures prises'); ui.mes = null; toast('Mesures enregistrées.'); go('cmd/' + c.id + '/' + (c.tissu ? 'recap' : 'tissu')); }
+      else { ui.mes = null; toast('Mesures enregistrées.'); go('client/' + cl.id); } },
+    tf: e => { ui.tf[e.dataset.k] = e.dataset.v; render(); },
+    choisirTissu: e => { const id = location.hash.split('/')[2]; S.maj('commandes', id, {tissu: e.dataset.id}); render(); },
+    vue: e => { ui.vue = e.dataset.v; render(); },
+    valider: e => { const c = S.get('commandes', e.dataset.id), t = tissu(c.tissu), b = K.metrage(K.contexte(c), t), m = c.metrageRetenu || b.metres;
+      const rl = S.rouleauPour(t.id, m); if (!rl) { toast('Stock insuffisant pour ' + f1(m) + ' m : choisissez un autre tissu.'); return; }
+      try { S.reserver(c, rl.id, m); } catch (x) { toast(x.message); return; }
+      const pr = K.prix(m, t, modele(c.modele));
+      S.maj('commandes', c.id, {metrageCalc: b.metres, metrageRetenu: m, prix: pr, valide: new Date().toISOString()}); statut(c, 'tissu réservé');
+      toast(ui.pres ? 'Commande validée. Merci !' : `Commande validée : ${f1(m)} m réservés sur le rouleau ${rl.id}.`); render(); },
+    retenir: e => { const c = S.get('commandes', e.dataset.id), v = num($('retenu').value), r = $('rouleau').value; if (!v) { toast('Métrage retenu invalide.'); return; }
+      try { if (c.statut !== 'brouillon' && c.statut !== 'mesures prises') S.reserver(c, r, v); } catch (x) { toast(x.message); render(); return; }
+      S.maj('commandes', c.id, {metrageRetenu: v, prix: K.prix(v, tissu(c.tissu), modele(c.modele))}); toast('Métrage retenu : ' + f1(v) + ' m.'); render(); },
+    pdfPlan: e => { const c = S.get('commandes', e.dataset.id), t = tissu(c.tissu), b = K.metrage(K.contexte(c), t), cl = client(c.client);
+      toast(sortie(window.Patron.pdfPlan(b.plan, {titre: 'Plan de coupe · pantalon', client: cl?.nom, ref: c.id, tissu: t.nom, retenu: c.metrageRetenu}), 'Plan de coupe ' + c.id, 'imprimer', 'A4')); },
+    pmode: e => { ui.pat.mode = e.dataset.v; render(); },
+    ppiece: e => { ui.pat.piece = +e.dataset.v; ui.pat.step = 0; render(); },
+    pstep: e => { const c = S.get('commandes', ui.pat.cmd), E = window.Patron.etapes(patCalc(c)), n = E[ui.pat.piece].steps.length, d = +e.dataset.v;
+      if (d < 0) ui.pat.step = Math.max(0, ui.pat.step - 1); else if (ui.pat.step < n) ui.pat.step++; else { ui.pat.piece = ui.pat.piece < E.length - 1 ? ui.pat.piece + 1 : 0; ui.pat.step = 0; } render(); },
+    imprimerPatron: e => genererPatron(S.get('commandes', e.dataset.id), false),
+    partagerPatron: e => genererPatron(S.get('commandes', e.dataset.id), true),
+    imprimerFiche: e => { const c = S.get('commandes', e.dataset.id), pat = patCalc(c); toast(sortie(window.Patron.fiche(window.Patron.etapes(pat), {client: client(c.client)?.nom, titre: 'Pantalon ' + c.id}), 'Fiche de cotes ' + c.id, 'imprimer', 'A4')); },
+    couper: e => { const c = S.get('commandes', e.dataset.id), q = num($('coupeQ').value); if (!q) { toast('Indiquez le métrage coupé.'); return; }
+      if (!confirm(`Sortir ${f1(q)} m du rouleau ${c.rouleau} ?`)) return;
+      try { S.sortir(c, q); } catch (x) { toast(x.message); return; } S.maj('commandes', c.id, {coupe: new Date().toISOString()}); statut(c, 'coupé'); toast('Tissu sorti du stock.'); render(); },
+    statut: e => { statut(S.get('commandes', e.dataset.id), e.dataset.v); render(); },
+    annuler: e => { const c = S.get('commandes', e.dataset.id); if (!confirm('Annuler la commande ' + c.id + ' ?')) return; S.liberer(c); statut(c, 'annulée'); toast('Commande annulée.'); go('accueil'); },
+    ouvrirTissu: e => go('tissu/' + e.dataset.id),
+    nouveauTissu: () => go('tissu/nouveau'),
+    enregTissu: e => { const f = $('ftissu'); if (!f.reportValidity()) return; const g = n => f.elements[n].value.trim(), n = k => num(g(k));
+      const v = {ref: g('ref'), nom: g('nom'), composition: g('composition'), couleur: g('couleur'), poids: n('poids'), laize: n('laize'), motif: g('motif'), raccord: n('raccord'), sens: f.elements.sens.checked, prixVente: n('prixVente'), prixAchat: n('prixAchat'), seuil: n('seuil')};
+      if (e.dataset.id) { S.maj('tissus', e.dataset.id, v); toast('Tissu enregistré.'); render(); } else { const t = S.ajout('tissus', {...v, id: S.uid('t'), photo: ''}); toast('Tissu créé. Ajoutez sa photo et ses rouleaux.'); go('tissu/' + t.id); } },
+    entree: e => { const m = num($('nrM').value); if (!m) { toast('Indiquez le métrage du rouleau.'); return; } const r = S.entree(e.dataset.id, m, $('nrE').value.trim()); toast('Rouleau ' + r.id + ' ajouté.'); render(); },
+    inventaire: e => { const i = document.querySelector(`[data-inv="${e.dataset.id}"]`), v = String(i.value).trim(); if (v === '') return; S.inventaire(e.dataset.id, num(v) || 0); toast('Stock corrigé.'); render(); },
+    nouveauModele: () => { const m = S.ajout('modeles', {id: S.uid('m'), nom: 'Nouveau modèle', type: 'pantalon', occasions: [], coupe: 'Droite', description: '', photos: [], facon: 0, conseilles: [], aisances: {taille: 0, bassin: 0}, actif: false, defauts: {}}); go('reglages/modele/' + m.id); },
+    enregModele: e => { const f = $('fmod'), g = n => f.elements[n].value.trim(), all = n => [...f.querySelectorAll(`[name="${n}"]:checked`)].map(x => x.value);
+      S.maj('modeles', e.dataset.id, {nom: g('nom'), type: g('type'), coupe: g('coupe'), occasions: all('occ'), description: g('description'), facon: num(g('facon')), aisances: {taille: +g('aisT').replace(',', '.') || 0, bassin: +g('aisB').replace(',', '.') || 0},
+        tailleHaute: f.elements.tailleHaute.checked, conseilles: all('cons'), actif: f.elements.actif.checked}); toast('Modèle enregistré.'); render(); },
+    rmPhoto: e => { const m = modele(e.dataset.id), ph = [...m.photos]; ph.splice(+e.dataset.v, 1); S.maj('modeles', m.id, {photos: ph}); render(); },
+    sauver: async () => { toast(await sauvegarder(false)); render(); },
+    changerPin: () => { if (!confirm('Choisir un nouveau code PIN ?')) return; S.majAtelier({pin: null}); ui.verrou = true; ui.pin = ''; render(); },
+    reset: async () => { if (!confirm('Effacer toutes les données (clients, mesures, stock, commandes) ? Faites d\'abord une sauvegarde.')) return; if (!confirm('Vraiment tout effacer ?')) return; await S.effacerTout(); location.reload(); }
+  };
+  document.addEventListener('click', ev => {
+    const el = ev.target.closest('[data-act]'); if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+    const f = ACT[el.dataset.act]; if (!f) return;
+    if (el.type !== 'checkbox') ev.preventDefault();
+    f(el, ev);
+  });
+  document.addEventListener('keydown', ev => {
+    if (ui.verrou && /^[0-9]$/.test(ev.key)) pinTouche(ev.key);
+    else if (ui.verrou && ev.key === 'Backspace') pinTouche('x');
+    else if (ui.mes && location.hash.includes('mesures') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) {
+      if (/^[0-9]$/.test(ev.key)) mesTouche(ev.key); else if (ev.key === 'Backspace') mesTouche('x'); else if (ev.key === ',' || ev.key === '.') mesTouche(',5'); else if (ev.key === 'Enter') ACT.mesNav({dataset: {v: 1}});
+    }
+  });
+
+  // ---------- démarrage ----------
+  S.ouvrir(C.graine).then(async () => {
+    await S.precharger();
+    if (!location.hash) history.replaceState(null, '', '#/accueil');
+    render(); reveil();
+  }).catch(e => { document.body.innerHTML = `<div class="band"><h1>Impossible d'ouvrir les données</h1><p>${esc(e && e.message)}</p></div>`; });
+  window.FatyUI = {render, ui};
+})();

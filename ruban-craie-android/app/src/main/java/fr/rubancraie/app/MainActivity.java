@@ -3,10 +3,14 @@ package fr.rubancraie.app;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.view.View;
 import android.view.WindowInsets;
 import android.os.CancellationSignal;
@@ -32,7 +36,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 
-/** Affiche le site Faty Habilleur, embarqué dans les assets, dans une WebView plein écran. */
+/** Affiche l'application de l'atelier Faty Habilleur, embarquée dans les assets, dans une WebView plein écran. */
 public class MainActivity extends Activity {
 
     private static final String HOST = "appassets.androidplatform.net";
@@ -101,8 +105,42 @@ public class MainActivity extends Activity {
         else web.loadUrl(START_URL);
     }
 
-    /** Pont appelé depuis la page : impression des patrons (PDF à l'échelle 1:1). */
+    /** Pont appelé depuis la page : impression des patrons (PDF à l'échelle 1:1), fichiers pour le traceur, sauvegardes. */
     private class Bridge {
+        /** Enregistre un fichier dans Téléchargements/FatyAtelier (ou le dossier de l'application avant Android 10).
+         *  Renvoie l'emplacement lisible, ou une chaîne vide en cas d'échec. */
+        @JavascriptInterface
+        public String saveFile(String base64, String name, String mime) {
+            try {
+                Uri u = writeDownload(Base64.decode(base64, Base64.DEFAULT), clean(name), mime);
+                if (u == null) return "";
+                return android.os.Build.VERSION.SDK_INT >= 29 ? "Téléchargements/FatyAtelier/" + clean(name) : u.getPath();
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        /** Enregistre le fichier puis ouvre le choix d'application (e-mail, WhatsApp, Drive…) pour l'envoyer. */
+        @JavascriptInterface
+        public boolean shareFile(String base64, String name, String mime) {
+            try {
+                if (android.os.Build.VERSION.SDK_INT < 29) return false;
+                final Uri u = writeDownload(Base64.decode(base64, Base64.DEFAULT), clean(name), mime);
+                if (u == null) return false;
+                runOnUiThread(() -> {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType(mime);
+                    send.putExtra(Intent.EXTRA_STREAM, u);
+                    send.putExtra(Intent.EXTRA_SUBJECT, name);
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try { startActivity(Intent.createChooser(send, name)); } catch (ActivityNotFoundException ignored) { }
+                });
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
         @JavascriptInterface
         public boolean printPdf(String base64, String name, String page) {
             try {
@@ -110,8 +148,8 @@ public class MainActivity extends Activity {
                 File f = new File(getCacheDir(), "patron.pdf");
                 try (OutputStream o = new FileOutputStream(f)) { o.write(data); }
                 final String job = name == null || name.isEmpty() ? "Patron" : name;
-                final PrintAttributes.MediaSize size = "A3".equals(page)
-                        ? PrintAttributes.MediaSize.ISO_A3 : PrintAttributes.MediaSize.ISO_A4;
+                final PrintAttributes.MediaSize size = "A0".equals(page) ? PrintAttributes.MediaSize.ISO_A0
+                        : "A3".equals(page) ? PrintAttributes.MediaSize.ISO_A3 : PrintAttributes.MediaSize.ISO_A4;
                 runOnUiThread(() -> {
                     PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
                     PrintAttributes attrs = new PrintAttributes.Builder()
@@ -126,6 +164,32 @@ public class MainActivity extends Activity {
                 return false;
             }
         }
+    }
+
+    private static String clean(String name) {
+        String n = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|]", "-").trim();
+        return n.isEmpty() ? "fichier" : n;
+    }
+
+    /** Écrit les octets dans Téléchargements/FatyAtelier (Android 10+) ou dans le dossier Documents de l'application. */
+    private Uri writeDownload(byte[] data, String name, String mime) throws Exception {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            ContentResolver cr = getContentResolver();
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/FatyAtelier");
+            Uri u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (u == null) return null;
+            try (OutputStream o = cr.openOutputStream(u)) { if (o == null) return null; o.write(data); }
+            return u;
+        }
+        File dir = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+        if (dir == null) dir = getFilesDir();
+        if (!dir.exists() && !dir.mkdirs()) return null;
+        File f = new File(dir, name);
+        try (OutputStream o = new FileOutputStream(f)) { o.write(data); }
+        return Uri.fromFile(f);
     }
 
     /** Envoie le fichier PDF tel quel au service d'impression (pas de mise à l'échelle). */

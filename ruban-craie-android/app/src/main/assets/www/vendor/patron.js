@@ -198,8 +198,9 @@
   }
 
   // ---------- dessin commun (SVG et PDF partagent la même liste d'instructions) ----------
-  function ops(pat) {
+  function ops(pat, info = {}) {
     const o = [];
+    const ident = [info.client, info.ref ? 'cde ' + info.ref : ''].filter(Boolean).join(' · ');
     const T = (p, q) => P(q.x + p.dx, q.y + p.dy);
     for (const p of pat.pieces) {
       const t = q => T(p, q);
@@ -222,10 +223,12 @@
       if (vertical) { // pièce étroite : textes tournés le long du droit-fil
         o.push({k: 'text', at: P(c.x - 1.4, c.y), s: 1.8, t: p.nom, bold: true, mid: true, rot: true});
         o.push({k: 'text', at: P(c.x + 2.2, c.y), s: .8, t: p.note + ' · droit-fil', mid: true, rot: true});
+        if (ident) o.push({k: 'text', at: P(c.x + 3.6, c.y), s: .8, t: ident, mid: true, rot: true});
       } else {
         o.push({k: 'text', at: P(c.x, c.y - 2.4), s: 2, t: p.nom, bold: true, mid: true});
         o.push({k: 'text', at: P(c.x, c.y - 1), s: .85, t: p.note, mid: true});
         o.push({k: 'text', at: P(c.x, c.y + 2.2), s: .7, t: 'droit-fil · coutures comprises', mid: true});
+        if (ident) o.push({k: 'text', at: P(c.x, c.y + 3.6), s: .85, t: ident, mid: true, bold: true});
       }
     }
     return o;
@@ -234,7 +237,7 @@
   // ---------- SVG ----------
   function svg(pat, opts = {}) {
     const {w, h} = pat.size, f = n => n.toFixed(2);
-    const s = ops(pat).map(o => {
+    const s = ops(pat, opts).map(o => {
       if (o.k === 'poly') return `<path d="M${o.pts.map(p => f(p.x) + ' ' + f(p.y)).join('L')}${o.close ? 'Z' : ''}" fill="${o.fill ? 'var(--pf,#fffdf8)' : 'none'}" stroke="${o.grey ? 'var(--pg,#9a8f80)' : 'var(--pk,#1d1b1e)'}" stroke-width="${o.w}"${o.dash ? ` stroke-dasharray="${o.dash.join(' ')}"` : ''} stroke-linejoin="round"/>`;
       if (o.k === 'notch') return `<path d="M${f(o.at.x - .5)} ${f(o.at.y)}h1M${f(o.at.x)} ${f(o.at.y - .5)}v1" stroke="var(--pr,#b0233b)" stroke-width=".3"/>`;
       return `<text x="${f(o.at.x)}" y="${f(o.at.y)}"${o.rot ? ` transform="rotate(-90 ${f(o.at.x)} ${f(o.at.y)})"` : ''} font-size="${o.s}" ${o.bold ? 'font-weight="700" ' : ''}${o.right ? 'text-anchor="end" ' : o.mid ? 'text-anchor="middle" ' : ''}fill="${o.grey ? 'var(--pg,#9a8f80)' : 'var(--pk,#1d1b1e)'}" font-family="Jost,Helvetica,sans-serif">${esc(o.t)}</text>`;
@@ -246,12 +249,12 @@
 
   // ---------- PDF (vectoriel, 1:1) ----------
   const PT = 72 / 2.54; // points par cm
-  const PAGES = {A4: [21, 29.7], A3: [29.7, 42]};
+  const PAGES = {A4: [21, 29.7], A3: [29.7, 42], A0: [84.1, 118.9]};
   function pdf(pat, cfg = {}) {
     const [pw, ph] = PAGES[cfg.page] || PAGES.A4, mg = 1.2;           // marge non imprimable prudente
     const cw = pw - 2 * mg, ch = ph - 2 * mg - 1.2;                   // zone utile (bandeau de 1,2 cm en bas)
     const cols = Math.ceil(pat.size.w / cw), rows = Math.ceil(pat.size.h / ch);
-    const O = ops(pat), pages = [];
+    const O = ops(pat, cfg), pages = [];
     const N = v => (Math.round(v * 100) / 100).toString();
     const X = x => N(x * PT), Y = y => N((ph - y) * PT);           // y vers le bas -> repère PDF
 
@@ -304,7 +307,27 @@
       s.push('0.85 0.82 0.77 RG 0.25 w');
       for (let gx = Math.ceil(c * cw / 5) * 5; gx <= (c + 1) * cw; gx += 5) s.push(`${X(gx + ox)} ${Y(mg)} m ${X(gx + ox)} ${Y(mg + ch)} l S`);
       for (let gy = Math.ceil(r * ch / 5) * 5; gy <= (r + 1) * ch; gy += 5) s.push(`${X(mg)} ${Y(gy + oy)} m ${X(mg + cw)} ${Y(gy + oy)} l S`);
-      for (const op of O) {
+      drawOps(s, O, ox, oy, X, Y);
+      s.push('Q');
+      // cadre de coupe et repères
+      s.push('[] 0 d 0.4 0.4 0.4 RG 0.4 w');
+      s.push(`${X(mg)} ${Y(mg + ch)} ${N(cw * PT)} ${N(ch * PT)} re S`);
+      const L = label(r, c), nb = [[r - 1, c, 'haut'], [r + 1, c, 'bas'], [r, c - 1, 'gauche'], [r, c + 1, 'droite']].filter(([a, b]) => a >= 0 && b >= 0 && a < rows && b < cols && used(a, b));
+      const foot = `${cfg.client ? cfg.client + ' · ' : ''}${cfg.titre || 'Patron de pantalon'} · page ${L} · ${nb.map(([a, b, w]) => w + ' : ' + label(a, b)).join(', ')}`;
+      s.push('0 0 0 rg');
+      s.push(`BT /F2 14 Tf ${X(mg + .3)} ${Y(mg + .8)} Td (${pdfStr(L)}) Tj ET`);
+      s.push(`BT /F1 7.5 Tf ${X(mg)} ${Y(ph - mg - .45)} Td (${pdfStr(foot)}) Tj ET`);
+      // petit carré de 2 cm pour vérifier l'échelle sur chaque page
+      s.push(`0.5 w ${X(pw - mg - 2)} ${Y(ph - mg + .1)} ${N(2 * PT)} ${N(.8 * PT)} re S`);
+      s.push(`BT /F1 6 Tf ${X(pw - mg - 1.75)} ${Y(ph - mg - .2)} Td (${pdfStr('2 cm')}) Tj ET`);
+      pages.push(s.join('\n'));
+    }
+    return build(pages, pw * PT, ph * PT);
+  }
+  // instructions de dessin -> opérateurs PDF (décalage ox, oy en cm)
+  function drawOps(s, O, ox, oy, X, Y) {
+    const N = v => (Math.round(v * 100) / 100).toString();
+    for (const op of O) {
         const sh = q => P(q.x + ox, q.y + oy);
         if (op.k === 'poly') {
           s.push(op.grey ? '0.6 0.56 0.5 RG' : '0.11 0.1 0.12 RG');
@@ -321,21 +344,6 @@
           else s.push(`BT /${op.bold ? 'F2' : 'F1'} ${N(size)} Tf ${X(q.x - sh2)} ${Y(q.y)} Td (${pdfStr(op.t)}) Tj ET`);
         }
       }
-      s.push('Q');
-      // cadre de coupe et repères
-      s.push('[] 0 d 0.4 0.4 0.4 RG 0.4 w');
-      s.push(`${X(mg)} ${Y(mg + ch)} ${N(cw * PT)} ${N(ch * PT)} re S`);
-      const L = label(r, c), nb = [[r - 1, c, 'haut'], [r + 1, c, 'bas'], [r, c - 1, 'gauche'], [r, c + 1, 'droite']].filter(([a, b]) => a >= 0 && b >= 0 && a < rows && b < cols && used(a, b));
-      const foot = `${cfg.client ? cfg.client + ' · ' : ''}${cfg.titre || 'Patron de pantalon'} · page ${L} · ${nb.map(([a, b, w]) => w + ' : ' + label(a, b)).join(', ')}`;
-      s.push('0 0 0 rg');
-      s.push(`BT /F2 14 Tf ${X(mg + .3)} ${Y(mg + .8)} Td (${pdfStr(L)}) Tj ET`);
-      s.push(`BT /F1 7.5 Tf ${X(mg)} ${Y(ph - mg - .45)} Td (${pdfStr(foot)}) Tj ET`);
-      // petit carré de 2 cm pour vérifier l'échelle sur chaque page
-      s.push(`0.5 w ${X(pw - mg - 2)} ${Y(ph - mg + .1)} ${N(2 * PT)} ${N(.8 * PT)} re S`);
-      s.push(`BT /F1 6 Tf ${X(pw - mg - 1.75)} ${Y(ph - mg - .2)} Td (${pdfStr('2 cm')}) Tj ET`);
-      pages.push(s.join('\n'));
-    }
-    return build(pages, pw * PT, ph * PT);
   }
   function pathOp(pts, close, X, Y) { return pts.map((p, i) => `${X(p.x)} ${Y(p.y)} ${i ? 'l' : 'm'}`).join(' ') + (close ? ' h' : ''); }
   // largeur approximative du texte Helvetica (en fraction de la taille du corps)
@@ -577,5 +585,76 @@
     return build(pages, pw * PT, ph * PT);
   }
 
-  window.Patron = {pantalon, svg, pdf, etapes, etapeSvg, fiche};
+
+  // ---------- grand format (traceur) ----------
+  // Repositionne les pièces d'un patron (places : [{id, x, y}] = coin haut-gauche de la ligne de coupe, en cm).
+  function place(pat, places, marge = 0) {
+    const pieces = pat.pieces.map(p => {
+      const q = places.find(z => z.id === p.id); if (!q) return null;
+      const xs = p.cut.map(v => v.x), ys = p.cut.map(v => v.y);
+      return {...p, dx: q.x - Math.min(...xs), dy: q.y - Math.min(...ys)};
+    }).filter(Boolean);
+    let w = 0, h = 0;
+    for (const p of pieces) for (const v of p.cut) { w = Math.max(w, v.x + p.dx); h = Math.max(h, v.y + p.dy); }
+    return {...pat, pieces, size: {w: w + marge, h: h + marge}};
+  }
+  // Une seule feuille à la largeur du rouleau du traceur, longueur à la demande.
+  function pdfRoll(pat, cfg = {}) {
+    const pw = cfg.largeur || 91, top = 13.5, ph = top + pat.size.h + 1.5;
+    const N = v => (Math.round(v * 100) / 100).toString();
+    const X = x => N(x * PT), Y = y => N((ph - y) * PT);
+    const s = [], t = (x, y, size, str, bold) => s.push(`BT /${bold ? 'F2' : 'F1'} ${N(size)} Tf ${X(x)} ${Y(y)} Td (${pdfStr(str)}) Tj ET`);
+    // carré de contrôle 10 cm et cartouche
+    s.push(`0 0 0 RG 0.6 w ${X(1.5)} ${Y(12)} ${N(10 * PT)} ${N(10 * PT)} re S`);
+    t(3.6, 7.2, 12, '10 cm × 10 cm', true);
+    t(13, 2.6, 22, cfg.titre || 'Patron', true);
+    t(13, 3.9, 12, [cfg.client && 'Client : ' + cfg.client, cfg.ref && 'Commande ' + cfg.ref].filter(Boolean).join(' · ') || 'Patron sur mesure');
+    let y = 5.3;
+    for (const line of (cfg.lignes || []).concat([
+      'Imprimez à l’échelle 100 % (taille réelle). Vérifiez le carré : 10 cm exactement dans les deux sens.',
+      'Trait plein : ligne de coupe. Pointillé : ligne de couture. Croix rouges : crans. Flèche : droit-fil.',
+      'Rouleau ' + N(pw) + ' cm · longueur de la feuille ' + N(Math.ceil(ph)) + ' cm' + (cfg.gabarit ? ' · gabarit ' + cfg.gabarit : '')])) { t(13, y, 9.5, line); y += .6; }
+    s.push(`0.6 0.56 0.5 RG 0.3 w ${X(.5)} ${Y(top - .6)} m ${X(pw - .5)} ${Y(top - .6)} l S`);
+    drawOps(s, ops(pat, cfg), 0, top, X, Y);
+    return build([s.join('\n')], pw * PT, ph * PT);
+  }
+  // Plan de coupe imprimable (A4 paysage) : placement des pièces sur la laize, issu du moteur de métrage.
+  function pdfPlan(res, cfg = {}) {
+    const pw = 29.7, ph = 21, mg = 1.5, N = v => (Math.round(v * 100) / 100).toString();
+    const X = x => N(x * PT), Y = y => N((ph - y) * PT);
+    const s = [], t = (x, y, size, str, bold) => s.push(`BT /${bold ? 'F2' : 'F1'} ${N(size)} Tf ${X(x)} ${Y(y)} Td (${pdfStr(str)}) Tj ET`);
+    t(mg, 2.2, 18, cfg.titre || 'Plan de coupe', true);
+    t(mg, 3.2, 10.5, [cfg.client && 'Client : ' + cfg.client, cfg.ref && 'Commande ' + cfg.ref, cfg.tissu].filter(Boolean).join(' · '));
+    const f1 = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+    const L = Math.max(res.longueur, res.metres * 100), W = res.largeur;
+    const rows = [['Laize', W + ' cm'], ['Longueur posée', f1(res.longueur) + ' cm'], ['Métrage', f1(res.metres) + ' m' + (cfg.retenu && cfg.retenu !== res.metres ? ' (retenu : ' + f1(cfg.retenu) + ' m)' : '')],
+      ['Surface', f1(res.surface) + ' m²'], ['Chute', Math.round(res.chute * 100) + ' %'], ['Sens', res.opts.sens ? 'avec sens (pièces dans le même sens)' : 'sans sens'],
+      ['Raccord', res.opts.raccord ? res.opts.raccord + ' cm' : 'aucun']];
+    let y = 4.4;
+    rows.forEach(([a, b], i) => { const x = mg + (i % 4) * 6.8, yy = y + Math.floor(i / 4) * 1.1; t(x, yy, 8, a); t(x, yy + .5, 10, b, true); });
+    // dessin : longueur du rouleau de gauche à droite, laize de haut en bas
+    const sc = Math.min((pw - 2 * mg) / L, (ph - 8.6 - 2.2) / W), ox = mg, oy = 7.6;
+    const T = q => P(ox + q.y * sc, oy + q.x * sc);
+    s.push(`0.96 0.94 0.9 rg ${X(ox)} ${Y(oy + W * sc)} ${N(L * sc * PT)} ${N(W * sc * PT)} re f`);
+    s.push(`0.4 0.4 0.45 RG 0.6 w ${X(ox)} ${Y(oy + W * sc)} ${N(L * sc * PT)} ${N(W * sc * PT)} re S`);
+    const fill = {devant: '0.79 0.7 0.54', dos: '0.62 0.71 0.78', ceinture: '0.78 0.63 0.66'};
+    for (const p of res.places) {
+      s.push(`${fill[p.id] || '0.75 0.75 0.75'} rg 0.11 0.1 0.12 RG 0.5 w`);
+      s.push(pathOp(p.poly.map(T), true, X, Y) + ' B');
+      const c = p.poly.reduce((a, q) => P(a.x + q.x / p.poly.length, a.y + q.y / p.poly.length), P(0, 0)), q = T(c);
+      const lab = p.nom.charAt(0) + p.nom.slice(1).toLowerCase() + (p.miroir ? ' (paire)' : '') + (p.rot ? ' ¤' : '');
+      s.push('0 0 0 rg'); t(q.x - textW(lab) * 7 / PT / 2, q.y + .15, 7, lab, true);
+    }
+    // repères tous les 10 cm, longueur posée
+    s.push('0.4 0.4 0.45 RG 0.4 w');
+    for (let v = 0; v <= L + 1e-6; v += 10) { const a = T(P(W, v)); s.push(`${X(a.x)} ${Y(a.y)} m ${X(a.x)} ${Y(a.y + (v % 50 ? .2 : .4))} l S`); if (v % 50 === 0) t(a.x - .3, a.y + .85, 7, v % 100 ? String(v) : v / 100 + ' m'); }
+    const e = T(P(0, res.longueur)), e2 = T(P(W, res.longueur));
+    s.push(`0.69 0.14 0.23 RG 1 w [4 3] 0 d ${X(e.x)} ${Y(e.y - .3)} m ${X(e2.x)} ${Y(e2.y + .3)} l S [] 0 d`);
+    t(ox, oy - .3, 7.5, 'Lisière');
+    t(mg, ph - .9, 7.5, 'Pièces posées endroit vers le haut, tissu à plat (une épaisseur). « (paire) » : pièce retournée. ¤ : pièce tournée de 180°. Pointillé rouge : fin de la longueur posée.');
+    return build([s.join('\n')], pw * PT, ph * PT);
+  }
+
+  // version du gabarit : gardée avec chaque patron généré, pour réimprimer à l'identique
+  window.Patron = {version: 'pantalon-1', pantalon, svg, pdf, pdfRoll, pdfPlan, place, etapes, etapeSvg, fiche};
 })();
