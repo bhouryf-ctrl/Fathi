@@ -1,6 +1,6 @@
 /* Triza — atelier. Tablette en paysage, grandes zones tactiles.
    Propriétés logiques (inline/block) partout : l'interface se retourne en droite à gauche (arabe). */
-:root{--bg:#f7f6f4;--alt:#efedea;--card:#fff;--ink:#1d1c1f;--mute:#6b686e;--line:#e3e0dc;--ox:#2b2a2e;--ox2:#2b2a2e;--gold:#a8a39c;--chalk:#6b686e;--ok:#1d1c1f;--ko:#b0283c;--rail:#1d1c1f;color-scheme:light}
+:root{--bg:#f7f6f4;--alt:#efedea;--card:#fff;--ink:#1d1c1f;--mute:#6b686e;--line:#e3e0dc;--ox:#2b2a2e;--ox2:#2b2a2e;--gold:#a8a39c;--chalk:#6b686e;--ok:#1d1c1f;--ko:#b0283c;--rail:#fff;--bx:#9b2335;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:17px/1.5 Jost,"Futura",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -29,9 +29,9 @@ small,.small{color:var(--mute);font-size:14px}
 .banner{background:#efedea;border:1px solid #e3e0dc;border-radius:12px;padding:12px 16px;margin-block-end:20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 /* coquille */
 .app{display:grid;grid-template-columns:96px minmax(0,1fr);min-height:100vh}.app.pres{grid-template-columns:minmax(0,1fr)}
-.rail{background:var(--rail);color:#c8c6c3;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:10px 8px;position:sticky;top:0;height:100vh}
+.rail{background:var(--rail);color:var(--mute);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:10px 8px;position:sticky;top:0;height:100vh}
 .rail a,.lockbtn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px;border-radius:12px;text-decoration:none;font-size:13px;color:inherit;background:none;border:0;cursor:pointer;font-family:inherit;min-height:64px;justify-content:center}
-.rail a.on{background:#38363b;color:#fff}.rail svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rail a.on{background:var(--alt);color:var(--ink);font-weight:600}.rail svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .rail .brand{font:400 40px/1 "Great Vibes",cursive;color:var(--gold);min-height:60px;margin-block-end:8px}
 .lockbtn{margin-block-start:auto}
 .top{display:flex;align-items:center;gap:12px;padding:8px clamp(18px,3vw,40px);border-block-end:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5;min-height:64px}
@@ -42,12 +42,12 @@ small,.small{color:var(--mute);font-size:14px}
 .modal{position:fixed;inset:0;background:rgba(20,18,20,.55);display:grid;place-items:center;z-index:40;padding:20px}
 .mbox{background:var(--card);border-radius:18px;padding:26px;width:min(620px,100%);max-height:90vh;overflow:auto}
 /* verrou */
-.lock{min-height:100vh;display:grid;place-items:center;background:var(--rail);color:#f1f0ee;padding:20px}
-.lockbox{text-align:center;max-width:440px}.lockbox .logo{font-size:52px;margin-block-end:14px}.lockbox .lead{color:#a9a6a2}
-.dots{display:flex;justify-content:center;gap:18px;margin:18px 0 6px}.dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--gold)}.dots i.on{background:var(--gold)}
-.lockbox .warn{min-height:1.5em;color:#ff8f9e}
+.lock{min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);padding:20px}
+.lockbox{text-align:center;max-width:440px}.lockbox .logo{font-size:52px;margin-block-end:14px}.lockbox .lead{color:var(--mute)}
+.dots{display:flex;justify-content:center;gap:18px;margin:18px 0 6px}.dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--bx)}.dots i.on{background:var(--bx)}
+.lockbox .warn{min-height:1.5em;color:var(--ko)}
 .keys{display:grid}.lock .keys{grid-template-columns:repeat(3,84px);gap:14px;justify-content:center}
-.keys button{height:84px;border-radius:50%;border:1.5px solid #4a484c;background:#262529;color:#f1f0ee;font:500 30px Jost,sans-serif;cursor:pointer}
+.keys button{height:84px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:500 30px Jost,sans-serif;cursor:pointer}
 .keys button.small{font-size:15px;border-radius:14px}
 /* formulaires */
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}.form .w,.form h2,.form .btn.w,.form .phedit,.form fieldset{grid-column:1/-1}

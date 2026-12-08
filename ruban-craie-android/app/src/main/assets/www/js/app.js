@@ -73,7 +73,7 @@
   const PRES_OK = /^(magazine|modele|cmd\/[^/]+\/(tissu|recap))/;
   function verrouHtml() {
     const cree = !D.atelier.pin, titre = cree ? (WEB ? 'Choisissez un code du tailleur' : 'Choisissez un code PIN') : ui.apres ? 'Code du tailleur pour continuer' : 'Atelier verrouillé';
-    return `<div class="lock"><div class="lockbox"><p class="logo"><img src="img/logo-triza-sombre.svg" alt="Triza"></p><h1>${titre}</h1>
+    return `<div class="lock"><div class="lockbox"><p class="logo"><img src="img/logo-triza.svg" alt="Triza"></p><h1>${titre}</h1>
       <p class="lead">${cree ? (WEB ? 'Quatre chiffres. Il sera demandé pour reprendre la tablette quand le client a fini de regarder.' : 'Quatre chiffres. Il protège les données de vos clients sur cette tablette.') : ui.apres ? 'La suite se fait sans le client : le tailleur saisit son code.' : 'Saisissez votre code pour ouvrir l\'atelier.'}</p>
       <div class="dots" aria-label="${ui.pin.length} chiffres saisis">${[0, 1, 2, 3].map(i => `<i class="${i < ui.pin.length ? 'on' : ''}"></i>`).join('')}</div>
       <p class="warn" id="pinmsg" role="alert"></p>
