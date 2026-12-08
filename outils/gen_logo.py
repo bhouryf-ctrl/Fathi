@@ -42,8 +42,8 @@ def mot(x, y, largeur, fond, piqure=FIL, ombre=True, uid='a'):
     return k * (my1 - my0), f'''<g transform="{tr}">
     <defs><path id="m{uid}" d="{MOT}"/><clipPath id="c{uid}"><use href="#m{uid}"/></clipPath></defs>
     <use href="#m{uid}" fill="{fond}"{' filter="url(#o' + uid + ')"' if ombre else ''}/>
-    <g clip-path="url(#c{uid})"><use href="#m{uid}" fill="none" stroke="{piqure}" stroke-width="{8 * sw:.1f}" stroke-dasharray="{6 * sw:.1f} {4 * sw:.1f}" stroke-linejoin="round"/>
-    <use href="#m{uid}" fill="none" stroke="{fond}" stroke-width="{4.6 * sw:.1f}" stroke-linejoin="round"/></g></g>'''
+    {'' if piqure is None else f'''<g clip-path="url(#c{uid})"><use href="#m{uid}" fill="none" stroke="{piqure}" stroke-width="{8 * sw:.1f}" stroke-dasharray="{6 * sw:.1f} {4 * sw:.1f}" stroke-linejoin="round"/>
+    <use href="#m{uid}" fill="none" stroke="{fond}" stroke-width="{4.6 * sw:.1f}" stroke-linejoin="round"/></g>'''}</g>'''
 
 def latin(cx, y, hauteur, couleur, espace):
     """« TRIZA » en tracés, lettres espacées, centré sur cx."""
@@ -78,30 +78,28 @@ def ecrire(nom, w, h, corps, uid):
     open(os.path.join(OUT, nom), 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="Triza"><title>Triza</title>{DEFS(uid)}{corps}</svg>')
 
 # 1) logo complet (connexion, écran du code)
-hm, g = mot(120, 30, 360, COUL, piqure=POINT, uid='a')
-corps = f'''<path d="M546 30 C 600 52, 575 205, 470 222 S 300 200, 230 232 S 90 250, 60 205" fill="none" stroke="{FIL}" stroke-width="3" stroke-linecap="round"/>
-  <path d="M60 205 C 48 186, 66 170, 80 182" fill="none" stroke="{FIL}" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 5"/>
+hm, g = mot(120, 30, 360, COUL, piqure=None, uid='a')
+corps = f'''<path d="M539 17 C 610 -6, 588 200, 470 222 S 300 200, 230 232 S 96 248, 70 214 Q 62 200, 76 196" fill="none" stroke="{FIL}" stroke-width="3" stroke-linecap="round"/>
   {g}{aiguille(546, 8, 110, 38)}{latin(300, 262, 24, ENCRE, 16)}'''
 ecrire('logo-triza.svg', 600, 300, corps, 'a')
 
 # 2) en ligne (en-tête de l'application) : mot + aiguille + fil court
-hm, g = mot(4, 4, 150, COUL, piqure=POINT, uid='b')
+hm, g = mot(4, 4, 150, COUL, piqure=None, uid='b')
 H2 = hm + 10
-corps = f'''{g}<path d="M150 {H2 - 6:.1f} C 172 {H2 - 4:.1f}, 186 {H2 - 16:.1f}, 180 8" fill="none" stroke="{FIL}" stroke-width="1.4" stroke-linecap="round"/>{aiguille(180, 1, 40, 38)}'''
+corps = f'''{g}<path d="M150 {H2 - 6:.1f} C 172 {H2 - 4:.1f}, 190 {H2 - 16:.1f}, 177.5 4.5" fill="none" stroke="{FIL}" stroke-width="1.4" stroke-linecap="round"/>{aiguille(180, 1, 40, 38)}'''
 ecrire('logo-triza-ligne.svg', 200, round(H2), corps, 'b')
 
 # 3) clair, pour le menu sombre
-hm, g = mot(6, 8, 108, COUL, piqure=POINT, ombre=False, uid='c')
+hm, g = mot(6, 8, 108, COUL, piqure=None, ombre=False, uid='c')
 ecrire('logo-triza-clair.svg', 120, 8 + hm + 8, g, 'c')
 
 # 4) icône (onglet du navigateur, écran d'accueil)
-hm, g = mot(12, 0, 104, COUL, piqure=POINT, ombre=False, uid='d')
+hm, g = mot(12, 0, 104, COUL, piqure=None, ombre=False, uid='d')
 ecrire('icone-triza.svg', 128, 128, f'<rect width="128" height="128" rx="26" fill="#fff8ec"/><g transform="translate(0 {(128 - hm) / 2:.1f})">{g}</g>', 'd')
 print('ok', hm)
 
 # 5) logo complet pour fond sombre (écran du code)
-hm, g = mot(120, 30, 360, COUL, piqure=POINT, ombre=False, uid='e')
-corps = f'''<path d="M546 30 C 600 52, 575 205, 470 222 S 300 200, 230 232 S 90 250, 60 205" fill="none" stroke="{FIL}" stroke-width="3" stroke-linecap="round"/>
-  <path d="M60 205 C 48 186, 66 170, 80 182" fill="none" stroke="{FIL}" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 5"/>
+hm, g = mot(120, 30, 360, COUL, piqure=None, ombre=False, uid='e')
+corps = f'''<path d="M539 17 C 610 -6, 588 200, 470 222 S 300 200, 230 232 S 96 248, 70 214 Q 62 200, 76 196" fill="none" stroke="{FIL}" stroke-width="3" stroke-linecap="round"/>
   {g}{aiguille(546, 8, 110, 38)}{latin(300, 262, 24, PAPIER, 16)}'''
 ecrire('logo-triza-sombre.svg', 600, 300, corps, 'e')
