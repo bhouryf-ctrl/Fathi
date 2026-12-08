@@ -102,8 +102,8 @@
     const nav = [['accueil', 'Accueil'], ['clients', 'Clients'], ['+'], ['magazine', 'Modèles'], ['stock', 'Stock']].map(tab).join('');
     return `<div class="app ${ui.pres ? 'pres' : ''}">
       <div class="main"><header class="top"><a class="logo" href="#/accueil" aria-label="Accueil"><img src="img/logo-triza-ligne.svg" alt="Triza"></a><div class="sp"></div>
-        ${ui.pres ? `<span class="presTag">${svgI('oeil')} Écran du client</span><button class="btn ghost" data-act="finPres">Reprendre</button>`
-          : `<button class="btn ghost" data-act="presentation" title="Cache les prix d'achat, le stock et les autres clients">${svgI('oeil')} Montrer au client</button>
+        ${ui.pres ? `<span class="presTag">${svgI('oeil')}<span class="tl">Écran du client</span></span><button class="btn ghost" data-act="finPres">Reprendre</button>`
+          : `<button class="btn ghost" data-act="presentation" title="Cache les prix d'achat, le stock et les autres clients">${svgI('oeil')}<span class="tl">Montrer au client</span></button>
              <a class="ibtn ${r0 === 'reglages' ? 'on' : ''}" href="#/reglages" aria-label="Réglages" title="Réglages">${svgI('reglages')}</a>
              <button class="ibtn" data-act="${WEB ? 'deconnexion' : 'verrouiller'}" aria-label="${WEB ? 'Se déconnecter' : 'Verrouiller'}" title="${WEB ? 'Se déconnecter' : 'Verrouiller'}">${svgI('cadenas')}</button>`}
       </header><main id="vue">${contenu}</main></div>
@@ -555,6 +555,7 @@
   // ---------- après rendu : champs liés ----------
   function apresRendu(route) {
     const p = route.split('/');
+    const st = document.querySelector('.steps'), sto = st && st.querySelector('li.on'); if (sto && st.scrollWidth > st.clientWidth) st.scrollLeft = sto.offsetLeft - 14;
     const q = $('q'); if (q) q.oninput = () => { ui.q = q.value; render(); const n = $('q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
     document.querySelectorAll('[data-cl]').forEach(i => i.onchange = () => { S.maj('clients', p[1], {[i.dataset.cl]: i.value.trim()}); if (i.dataset.cl === 'nom') render(); });
     document.querySelectorAll('[data-at]').forEach(i => i.onchange = () => { const k = i.dataset.at, n = ['traceur', 'couture', 'marge', 'lisiere'].includes(k) ? num(i.value) : i.value; S.majAtelier({[k]: n}); toast('Réglage enregistré.'); render(); });
