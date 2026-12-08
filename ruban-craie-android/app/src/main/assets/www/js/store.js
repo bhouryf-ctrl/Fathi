@@ -2,7 +2,7 @@
    Toutes les fiches portent l'identifiant d'atelier (prêt pour plusieurs ateliers en V4).
    Indépendant de l'affichage.
 
-   Store.ouvrir() -> Promise ; Store.d = {atelier, clients, mesures, modeles, tissus, rouleaux, mouvements, commandes, patrons}
+   Store.ouvrir() -> Promise ; Store.d = {atelier, clients, mesures, modeles, tissus, rouleaux, mouvements, commandes, patrons, rdv}
    Store.ajout(col, obj) / Store.maj(col, id, champs) / Store.suppr(col, id) / Store.get(col, id)
    Stock : Store.dispo(rouleau), Store.stockTissu(tissuId), Store.reserver(cmd, rouleauId, m), Store.liberer(cmd), Store.sortir(cmd), Store.mouvement(...)
    Photos : Store.photoAjout(blob) -> 'idb:<clé>', Store.photoUrl(ref) -> URL affichable
@@ -10,7 +10,7 @@
 (function (root) {
   'use strict';
   const NOM = 'faty-atelier', VERSION = 1, SCHEMA = 1;
-  const COLS = ['clients', 'mesures', 'modeles', 'tissus', 'rouleaux', 'mouvements', 'commandes', 'patrons'];
+  const COLS = ['clients', 'mesures', 'modeles', 'tissus', 'rouleaux', 'mouvements', 'commandes', 'patrons', 'rdv'];
   const d = {atelier: null};
   COLS.forEach(c => d[c] = []);
   const req = r => new Promise((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });

@@ -35,7 +35,7 @@
     accueil: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-4 3.4-6 6.5-6s5.7 2 6.5 6"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c2 .8 3.2 2.8 3.5 6"/>',
     magazine: '<path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1z"/><path d="M21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z"/>', stock: '<rect x="3" y="9" width="18" height="11" rx="1"/><ellipse cx="7" cy="9" rx="3" ry="5"/><path d="M7 4h11a3 5 0 0 1 0 10"/>',
     reglages: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
-    oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', plus: '<path d="M12 5v14M5 12h14"/>', cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'}[n] || '');
+    sms: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>', oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', plus: '<path d="M12 5v14M5 12h14"/>', cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'}[n] || '');
   const svgI = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${icone(n)}</svg>`;
 
   // ---------- sortie des PDF (pont Android ou téléchargement) ----------
@@ -99,12 +99,11 @@
     const actif = k => r0 === k || (k === 'clients' && r0 === 'client') || (k === 'stock' && r0 === 'tissu') || (k === 'magazine' && r0 === 'modele');
     const tab = ([k, n]) => k === '+' ? `<button class="tabplus" data-act="nouvelleCommande"><i>${svgI('plus')}</i><span>Commande</span></button>`
       : `<a href="#/${k}" class="${actif(k) ? 'on' : ''}">${svgI(k)}<span>${n}</span></a>`;
-    const nav = [['accueil', 'Accueil'], ['clients', 'Clients'], ['+'], ['magazine', 'Modèles'], ['stock', 'Stock']].map(tab).join('');
+    const nav = [['accueil', 'Accueil'], ['agenda', 'Agenda'], ['clients', 'Clients'], ['+'], ['magazine', 'Modèles'], ['stock', 'Stock'], ['reglages', 'Réglages']].map(tab).join('');
     return `<div class="app ${ui.pres ? 'pres' : ''}">
       <div class="main"><header class="top"><a class="logo" href="#/accueil" aria-label="Accueil"><img src="img/logo-triza-ligne.svg" alt="Triza"></a><div class="sp"></div>
         ${ui.pres ? `<span class="presTag">${svgI('oeil')}<span class="tl">Écran du client</span></span><button class="btn ghost" data-act="finPres">Reprendre</button>`
           : `<button class="btn ghost" data-act="presentation" title="Cache les prix d'achat, le stock et les autres clients">${svgI('oeil')}<span class="tl">Montrer au client</span></button>
-             <a class="ibtn ${r0 === 'reglages' ? 'on' : ''}" href="#/reglages" aria-label="Réglages" title="Réglages">${svgI('reglages')}</a>
              <button class="ibtn" data-act="${WEB ? 'deconnexion' : 'verrouiller'}" aria-label="${WEB ? 'Se déconnecter' : 'Verrouiller'}" title="${WEB ? 'Se déconnecter' : 'Verrouiller'}">${svgI('cadenas')}</button>`}
       </header><main id="vue">${contenu}</main></div>
       ${ui.pres ? '' : `<nav class="tabbar" aria-label="Menu">${nav}</nav>`}</div>
@@ -130,6 +129,7 @@
         case 'modele': html = vModele(p[1], p[2]); break;
         case 'cmd': html = vCommande(p[1], p[2]); break;
         case 'stock': html = vStock(); break;
+        case 'agenda': html = vAgenda(); break;
         case 'tissu': html = vTissuAdmin(p[1]); break;
         case 'reglages': html = p[1] === 'modele' ? vModeleAdmin(p[2]) : vReglages(); break;
         default: html = vAccueil();
@@ -166,10 +166,63 @@
       <button class="hero1" data-act="nouvelleCommande"><span>＋</span>Nouvelle commande</button>
       <div class="tiles">${tuile('tout')}${tuile('essai')}${tuile('livrer')}<a class="tile ${alertes.length ? 'alerte' : ''}" href="#/stock"><b>${alertes.length}</b><span>Stock bas</span></a></div>
       <div class="dash"><section><h2>${F[hf][1]}</h2>${liste.length ? `<div class="todol">${liste.map(ligne).join('')}</div>` : `<div class="empty">${hf === 'tout' ? 'Rien en cours.' : 'Aucune.'}</div>`}</section>
-      <aside><h2>Clients récents</h2>${recents.length ? `<div class="recents">${recents.map(c => `<a class="rc" href="#/client/${esc(c.id)}"><i>${esc((c.nom || '?').trim().charAt(0).toUpperCase())}</i><span>${esc(c.nom)}</span></a>`).join('')}</div>` : '<div class="empty">Aucun client.</div>'}
+      <aside><h2>Aujourd'hui</h2>${rdvDu(aujourdhui()).length ? `<div class="rvl">${rdvDu(aujourdhui()).map(r => ligneRdv(r)).join('')}</div>` : '<div class="empty">Aucun rendez-vous.</div>'}
+        <a class="btn w" href="#/agenda">${svgI('agenda')} Agenda</a>
+        <h2>Clients récents</h2>${recents.length ? `<div class="recents">${recents.map(c => `<a class="rc" href="#/client/${esc(c.id)}"><i>${esc((c.nom || '?').trim().charAt(0).toUpperCase())}</i><span>${esc(c.nom)}</span></a>`).join('')}</div>` : '<div class="empty">Aucun client.</div>'}
         <a class="btn w" href="#/clients">Tous les clients</a>
         ${alertes.length ? `<h2>Stock bas</h2><div class="recents">${alertes.map(t => `<a class="rc" href="#/tissu/${esc(t.id)}"><i class="sw" style="${swatch(t)}"></i><span>${esc(t.nom)}</span></a>`).join('')}</div>` : ''}</aside></div>
       ${vieille ? `<p class="note">${sv ? 'Dernière sauvegarde le ' + dateFr(sv) + '.' : 'Aucune sauvegarde.'} <button class="link" data-act="sauver">Sauvegarder</button></p>` : ''}</div>`;
+  }
+
+
+  // ---------- Rendez-vous ----------
+  const TYPES_RDV = ['Mesures', 'Essayage', 'Livraison', 'Retouche', 'Autre'];
+  const p2 = n => String(n).padStart(2, '0');
+  const jourDe = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  const aujourdhui = () => jourDe(new Date());
+  const ajoutJours = (j, n) => { const d = new Date(j + 'T12:00'); d.setDate(d.getDate() + n); return jourDe(d); };
+  const jourLong = j => { const t = new Date(j + 'T12:00').toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'}); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const rdvDu = j => D.rdv.filter(r => r.debut.slice(0, 10) === j).sort((a, b) => a.debut.localeCompare(b.debut));
+  const rdvClient = id => D.rdv.filter(r => r.client === id && r.debut.slice(0, 10) >= aujourdhui()).sort((a, b) => a.debut.localeCompare(b.debut));
+  function smsRdv(r) {
+    const cl = client(r.client); if (!cl || !cl.tel) return '';
+    const txt = `Bonjour ${cl.nom}, nous vous rappelons votre rendez-vous (${r.type.toLowerCase()}) le ${jourLong(r.debut.slice(0, 10)).toLowerCase()} à ${r.debut.slice(11, 16).replace(':', 'h')}. ${D.atelier.nom || ''}`.trim();
+    return `sms:${encodeURIComponent(cl.tel.replace(/\s/g, ''))}?body=${encodeURIComponent(txt)}`;
+  }
+  function ligneRdv(r, avecJour) {
+    const cl = client(r.client), sms = smsRdv(r);
+    return `<div class="rv t-${esc(r.type.toLowerCase())} ${r.fait ? 'fait' : ''}"><time>${avecJour ? `<small>${esc(jourLong(r.debut.slice(0, 10)).replace(/ \d{4}$/, ''))}</small>` : ''}${r.debut.slice(11, 16)}<small>${r.duree} min</small></time>
+      <button class="rvi" data-act="rdvEdit" data-id="${esc(r.id)}"><b>${esc(cl ? cl.nom : 'Client supprimé')}</b><small><span class="rtype">${esc(r.type)}</span>${r.commande ? ' · ' + esc(r.commande) : ''}${r.note ? ' · ' + esc(r.note) : ''}</small></button>
+      <span class="rva">${sms && !r.fait ? `<a class="ibtn" href="${esc(sms)}" title="Envoyer un rappel par SMS" aria-label="Rappel SMS">${svgI('sms')}</a>` : ''}<button class="ibtn ${r.fait ? 'on' : ''}" data-act="rdvFait" data-id="${esc(r.id)}" title="${r.fait ? 'Fait' : 'Marquer comme fait'}" aria-label="Fait">✓</button></span></div>`;
+  }
+  function vAgenda() {
+    const j = ui.ag || aujourdhui(), auj = aujourdhui();
+    const d0 = new Date(j + 'T12:00'), lundi = ajoutJours(j, -((d0.getDay() + 6) % 7));
+    const jours = [...Array(7)].map((_, i) => ajoutJours(lundi, i));
+    const liste = rdvDu(j), suite = D.rdv.filter(r => r.debut.slice(0, 10) > j && !r.fait).sort((a, b) => a.debut.localeCompare(b.debut)).slice(0, 8);
+    return `<div class="band agenda"><div class="hrow"><h1>Agenda</h1><button class="btn p big" data-act="rdvNouveau">＋ Rendez-vous</button></div>
+      <div class="week"><button class="ibtn" data-act="agSem" data-v="-7" aria-label="Semaine précédente">‹</button>
+        ${jours.map(x => { const n = rdvDu(x).length, dd = new Date(x + 'T12:00'); return `<button class="day ${x === j ? 'on' : ''} ${x === auj ? 'auj' : ''}" data-act="agJour" data-v="${x}"><small>${dd.toLocaleDateString('fr-FR', {weekday: 'short'}).replace('.', '')}</small><b>${dd.getDate()}</b><i>${n ? '•'.repeat(Math.min(n, 3)) : ''}</i></button>`; }).join('')}
+        <button class="ibtn" data-act="agSem" data-v="7" aria-label="Semaine suivante">›</button></div>
+      ${j !== auj ? `<button class="link" data-act="agJour" data-v="${auj}">Revenir à aujourd'hui</button>` : ''}
+      <h2>${j === auj ? "Aujourd'hui" : jourLong(j)}</h2>
+      ${liste.length ? `<div class="rvl">${liste.map(r => ligneRdv(r)).join('')}</div>` : `<div class="empty">Aucun rendez-vous. <button class="link" data-act="rdvNouveau">En ajouter un</button></div>`}
+      ${suite.length ? `<h2>Ensuite</h2><div class="rvl">${suite.map(r => ligneRdv(r, true)).join('')}</div>` : ''}</div>`;
+  }
+  function modalRdv(r) {
+    const neuf = !r.id, cls = [...D.clients].sort((a, b) => a.nom.localeCompare(b.nom));
+    const optsCmd = clId => D.commandes.filter(c => c.client === clId && !['livré', 'annulée'].includes(c.statut)).map(c => `<option value="${esc(c.id)}" ${r.commande === c.id ? 'selected' : ''}>${esc(c.id)} · ${esc(modele(c.modele)?.nom || 'modèle à choisir')}</option>`).join('');
+    ui.modal = `<h2>${neuf ? 'Nouveau rendez-vous' : 'Rendez-vous'}</h2>
+      ${cls.length ? '' : '<p class="warn">Créez d\'abord une fiche client.</p>'}
+      <div class="form"><label class="w">Client<select id="rvCl"><option value="">Choisir…</option>${cls.map(c => `<option value="${esc(c.id)}" ${r.client === c.id ? 'selected' : ''}>${esc(c.nom)}</option>`).join('')}</select></label>
+      <div class="w rchips">${TYPES_RDV.map(t => `<label class="rchip t-${t.toLowerCase()}"><input type="radio" name="rvT" value="${t}" ${(r.type || 'Essayage') === t ? 'checked' : ''}>${t}</label>`).join('')}</div>
+      <label>Jour<input id="rvJ" type="date" value="${esc((r.debut || '').slice(0, 10) || ui.ag || aujourdhui())}"></label>
+      <label>Heure<input id="rvH" type="time" step="900" value="${esc((r.debut || '').slice(11, 16) || '10:00')}"></label>
+      <label>Durée<select id="rvD">${[15, 30, 45, 60, 90, 120].map(m => `<option value="${m}" ${(r.duree || 30) == m ? 'selected' : ''}>${m < 60 ? m + ' min' : (m / 60 + ' h').replace('.5 h', ' h 30')}</option>`).join('')}</select></label>
+      <label>Commande <small>(facultatif)</small><select id="rvC"><option value="">Aucune</option>${r.client ? optsCmd(r.client) : ''}</select></label>
+      <label class="w">Note<input id="rvN" value="${esc(r.note || '')}" placeholder="Ex. apporter la chemise"></label></div>
+      <div class="acts">${neuf ? '' : `<button class="btn danger" data-act="rdvSuppr" data-id="${esc(r.id)}">Supprimer</button>`}<span class="sp"></span><button class="btn" data-act="fermer">Annuler</button><button class="btn p big" data-act="rdvSave" data-id="${esc(r.id || '')}">Enregistrer</button></div>`;
+    ui.rdvCmd = optsCmd; render();
   }
 
   // ---------- E4 Clients ----------
@@ -192,7 +245,8 @@
         <label class="w">Notes<textarea data-cl="notes" rows="2">${esc(c.notes)}</textarea></label>
         <label class="chk w"><input type="checkbox" data-act="consent" data-id="${esc(id)}" ${c.consentement ? 'checked' : ''}> Le client accepte que ses coordonnées et ses mesures soient enregistrées ${OU}${c.consentement ? ' <small>(depuis le ' + dateFr(c.consentement) + ')</small>' : ''}.</label></div>
         <p class="small">Droit de suppression : <button class="link danger" data-act="supprClient" data-id="${esc(id)}">supprimer ce client et toutes ses mesures</button>.</p></section>
-      <section><h2>Commandes</h2>${cmds.length ? `<div class="ordl">${cmds.map(x => { const m = modele(x.modele); return `<a class="ord" href="#/cmd/${esc(x.id)}"><span class="sw" style="${swatch(tissu(x.tissu))}"></span><span><b>${esc(x.id)}</b><small>${esc(m ? m.nom : 'modèle à choisir')} · ${dateFr(x.cree)}</small></span>${statutPill(x.statut)}</a>`; }).join('')}</div>` : '<div class="empty">Aucune commande.</div>'}
+      <section><div class="chead"><h2>Rendez-vous</h2><button class="btn" data-act="rdvNouveau" data-cl="${esc(id)}">＋ Rendez-vous</button></div>${rdvClient(id).length ? `<div class="rvl">${rdvClient(id).map(r => ligneRdv(r, true)).join('')}</div>` : '<div class="empty">Aucun rendez-vous à venir.</div>'}
+      <h2>Commandes</h2>${cmds.length ? `<div class="ordl">${cmds.map(x => { const m = modele(x.modele); return `<a class="ord" href="#/cmd/${esc(x.id)}"><span class="sw" style="${swatch(tissu(x.tissu))}"></span><span><b>${esc(x.id)}</b><small>${esc(m ? m.nom : 'modèle à choisir')} · ${dateFr(x.cree)}</small></span>${statutPill(x.statut)}</a>`; }).join('')}</div>` : '<div class="empty">Aucune commande.</div>'}
       <h2>Historique des mesures</h2>${prises.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Mesure</th>${prises.map(p => `<th>${dateFr(p.date)}<small>${esc(p.auteur || '')}</small></th>`).join('')}</tr></thead>
         <tbody>${codes.map(m => `<tr><td>${m.n}</td>${prises.map(p => `<td class="n">${num(p.v[m.k]) ? f1(p.v[m.k]) : '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">Aucune prise de mesures.</div>'}</section></div></div>`;
   }
@@ -258,7 +312,7 @@
     const c = S.get('commandes', id); if (!c) return '<div class="band"><div class="empty">Commande introuvable.</div></div>';
     if (!et) { const e = etapeCourante(c); if (e === 'modele') { setTimeout(() => go('magazine/' + id)); return ''; } et = e; }
     const cl = client(c.client), m = modele(c.modele);
-    const tete = `<div class="chead"><h1>${esc(cl ? cl.nom : '')}${m ? ' <small>· ' + esc(m.nom) + '</small>' : ''}</h1>${ui.pres ? '' : `<a class="btn ghost" href="#/client/${esc(c.client)}">Fiche client</a>`}</div>${stepper(c, et)}`;
+    const tete = `<div class="chead"><h1>${esc(cl ? cl.nom : '')}${m ? ' <small>· ' + esc(m.nom) + '</small>' : ''}</h1>${ui.pres ? '' : `<span class="acts" style="margin:0"><button class="btn ghost" data-act="rdvNouveau" data-cl="${esc(c.client)}" data-cmd="${esc(c.id)}" data-t="${['coupé', 'essayage'].includes(c.statut) ? 'Essayage' : c.statut === 'terminé' ? 'Livraison' : 'Mesures'}">${svgI('agenda')}<span class="tl">Rendez-vous</span></button><a class="btn ghost" href="#/client/${esc(c.client)}">Fiche client</a></span>`}</div>${stepper(c, et)}`;
     const corps = {mesures: () => vMesures(c), tissu: () => vTissus(c), recap: () => vRecap(c), metrage: () => vMetrage(c), patron: () => vPatron(c), coupe: () => vCoupe(c)}[et];
     return `<div class="band cmd">${tete}${corps ? corps() : ''}</div>`;
   }
@@ -556,6 +610,7 @@
   function apresRendu(route) {
     const p = route.split('/');
     const st = document.querySelector('.steps'), sto = st && st.querySelector('li.on'); if (sto && st.scrollWidth > st.clientWidth) st.scrollLeft = sto.offsetLeft - 14;
+    const rc = $('rvCl'); if (rc) rc.onchange = () => { $('rvC').innerHTML = '<option value="">Aucune</option>' + (rc.value ? ui.rdvCmd(rc.value) : ''); };
     const q = $('q'); if (q) q.oninput = () => { ui.q = q.value; render(); const n = $('q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
     document.querySelectorAll('[data-cl]').forEach(i => i.onchange = () => { S.maj('clients', p[1], {[i.dataset.cl]: i.value.trim()}); if (i.dataset.cl === 'nom') render(); });
     document.querySelectorAll('[data-at]').forEach(i => i.onchange = () => { const k = i.dataset.at, n = ['traceur', 'couture', 'marge', 'lisiere'].includes(k) ? num(i.value) : i.value; S.majAtelier({[k]: n}); toast('Réglage enregistré.'); render(); });
@@ -615,6 +670,7 @@
     consent: e => { const c = client(e.dataset.id); S.maj('clients', c.id, {consentement: e.type === 'checkbox' ? (e.checked ? new Date().toISOString() : null) : new Date().toISOString()}); render(); },
     supprClient: e => { const c = client(e.dataset.id); if (!confirm(`Supprimer ${c.nom}, ses mesures et ses coordonnées ? Les commandes sont gardées, sans le nom du client.`)) return;
       D.mesures.filter(m => m.client === c.id).forEach(m => S.suppr('mesures', m.id));
+      D.rdv.filter(r => r.client === c.id).forEach(r => S.suppr('rdv', r.id));
       D.commandes.filter(x => x.client === c.id).forEach(x => S.maj('commandes', x.id, {client: null, mesure: null, anonyme: true}));
       S.suppr('clients', c.id); toast('Client supprimé.'); go('clients'); },
     nouvelleCmd: e => { const id = nouvelleCommande(e.dataset.id); go('magazine/' + id); },
@@ -632,6 +688,23 @@
       ui.modal = null; const mid = e.dataset.m, id = nouvelleCommande(cl.id, mid); go(mid ? 'modele/' + mid + '/' + id : 'magazine/' + id); },
     nouvelleCommande: () => modalChoixClient(''),
     homeF: e => { ui.homeF = e.dataset.v; render(); },
+    agJour: e => { ui.ag = e.dataset.v; ui.modal = null; render(); },
+    agSem: e => { ui.ag = ajoutJours(ui.ag || aujourdhui(), +e.dataset.v); render(); },
+    rdvNouveau: e => modalRdv({client: e.dataset.cl || '', commande: e.dataset.cmd || '', type: e.dataset.t || ''}),
+    rdvEdit: e => modalRdv(S.get('rdv', e.dataset.id)),
+    rdvFait: e => { const r = S.get('rdv', e.dataset.id); S.maj('rdv', r.id, {fait: !r.fait}); render(); },
+    rdvSuppr: e => { if (!confirm('Supprimer ce rendez-vous ?')) return; S.suppr('rdv', e.dataset.id); ui.modal = null; render(); toast('Rendez-vous supprimé.'); },
+    rdvSave: e => {
+      const cl = $('rvCl').value, j = $('rvJ').value, h = $('rvH').value;
+      if (!cl) { $('rvCl').focus(); toast('Choisissez le client.'); return; }
+      if (!j || !h) { toast('Indiquez le jour et l\'heure.'); return; }
+      const v = {client: cl, debut: j + 'T' + h, duree: +$('rvD').value, type: (document.querySelector('[name=rvT]:checked') || {}).value || 'Autre', commande: $('rvC').value || null, note: $('rvN').value.trim()};
+      const fin = r => { const d = new Date(r.debut); d.setMinutes(d.getMinutes() + r.duree); return d; };
+      const gene = D.rdv.find(r => r.id !== e.dataset.id && !r.fait && new Date(r.debut) < fin(v) && fin(r) > new Date(v.debut));
+      if (e.dataset.id) S.maj('rdv', e.dataset.id, v); else S.ajout('rdv', {...v, fait: false});
+      ui.modal = null; ui.ag = j;
+      toast(gene ? `Enregistré. Attention : ${client(gene.client)?.nom || 'un autre client'} a déjà rendez-vous à ${gene.debut.slice(11, 16)}.` : 'Rendez-vous enregistré.');
+      render(); },
     ncMontrer: () => { const b = $('ncbox'); b.hidden = false; $('ncTog').hidden = true; $('ncNom').focus(); },
     plusMag: () => { ui.plusMag = !(ui.plusMag || ui.f.occ || ui.f.coupe); if (!ui.plusMag) { ui.f.occ = ''; ui.f.coupe = ''; } render(); },
     plusTis: () => { ui.plusTis = !(ui.plusTis || ui.tf.col || ui.tf.prix); if (!ui.plusTis) { ui.tf.col = ''; ui.tf.prix = ''; } render(); },

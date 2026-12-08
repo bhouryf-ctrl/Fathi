@@ -20,7 +20,7 @@ const PORT = +process.env.PORT || 3000;
 const WWW = path.resolve(process.env.WWW_DIR || path.join(__dirname, '..', 'ruban-craie-android', 'app', 'src', 'main', 'assets', 'www'));
 const PUB = path.join(__dirname, 'public');
 const ESSAI = +process.env.ESSAI_JOURS || 14;
-const COLS = new Set(['atelier', 'clients', 'mesures', 'modeles', 'tissus', 'rouleaux', 'mouvements', 'commandes', 'patrons']);
+const COLS = new Set(['atelier', 'clients', 'mesures', 'modeles', 'tissus', 'rouleaux', 'mouvements', 'commandes', 'patrons', 'rdv']);
 const SESSION_JOURS = 30;
 
 const ssl = process.env.DATABASE_URL && !/localhost|127\.0\.0\.1|\/tmp|host=\//.test(process.env.DATABASE_URL) && process.env.PGSSL !== 'off' ? {rejectUnauthorized: false} : false;
