@@ -257,7 +257,11 @@ function fichier(res, racine, rel, transformer) {
     if (e) { res.writeHead(404, {'Content-Type': 'text/plain; charset=utf-8'}); return res.end('Page introuvable.'); }
     const ext = path.extname(f);
     if (transformer) b = Buffer.from(transformer(b.toString('utf8')));
-    res.writeHead(200, {'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=3600'});
+    // scripts, styles et dessins : revalidés à chaque ouverture, pour voir tout de suite une nouvelle version
+    const etag = '"' + crypto.createHash('sha1').update(b).digest('base64url').slice(0, 20) + '"';
+    const cache = ext === '.html' ? 'no-store' : ['.js', '.css', '.svg', '.json'].includes(ext) ? 'no-cache' : 'public, max-age=86400';
+    if (res.req && res.req.headers['if-none-match'] === etag) { res.writeHead(304, {'ETag': etag, 'Cache-Control': cache}); return res.end(); }
+    res.writeHead(200, {'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': cache, 'ETag': etag});
     res.end(b);
   });
 }
