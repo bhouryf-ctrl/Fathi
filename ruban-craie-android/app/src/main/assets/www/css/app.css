@@ -264,3 +264,45 @@ details.ctl{margin-block-start:10px}
   .week{grid-template-columns:28px repeat(7,minmax(0,1fr)) 28px;gap:3px}.week .ibtn{width:28px;height:70px;border-radius:10px}.day{min-height:70px;padding:6px 0;border-radius:12px}.day b{font-size:18px}
   .rv{gap:10px;padding:10px}.rv time{min-width:50px;font-size:17px}.chead .tl{display:none}
 }
+
+/* configurateur du modèle */
+.cfg{display:grid;grid-template-columns:minmax(260px,330px) 96px minmax(0,1fr) minmax(220px,280px);height:calc(100vh - 70px - 84px);background:var(--alt)}
+.app.pres .cfg{height:calc(100vh - 70px)}
+.cfgp{background:var(--card);overflow-y:auto;padding:22px 22px 40px}
+.cfgp h3{font:500 17px Inter,sans-serif;margin:18px 0 10px;color:var(--ink)}.cfgp h3:first-child{margin-top:0}
+.cfgo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.cfgo button{position:relative;display:grid;justify-items:center;gap:4px;padding:6px 4px 8px;border:0;background:none;cursor:pointer;font:400 14px Inter,sans-serif;color:var(--mute);text-align:center;border-radius:14px}
+.cfgo .vg{display:block;position:relative;width:100%;aspect-ratio:3/4;overflow:hidden;border-radius:12px;background:#fff;border:1.5px solid transparent;opacity:.75}
+.cfgo .vg svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cfgo button.on{color:var(--ink);font-weight:600}.cfgo button.on .vg{border-color:var(--ink);opacity:1}
+.cfgo button.on::before{content:"✓";position:absolute;top:2px;left:6px;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;display:grid;place-items:center;font-size:13px;z-index:1}
+.cfgn{color:var(--mute);text-align:end;margin:-8px 0 8px;font-size:14px}
+.cfgtis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.cfgtis button{display:grid;gap:2px;text-align:start;border:0;background:none;padding:0;cursor:pointer;font:inherit;color:var(--ink)}
+.cfgtis .sw{width:100%;height:96px;border-radius:12px;border:2px solid transparent}.cfgtis button.on .sw{border-color:var(--ink);box-shadow:inset 0 0 0 2px #fff}
+.cfgl{display:flex;justify-content:space-between;gap:6px}.cfgl b{font-weight:600;font-size:15px}.cfgl i{font-style:normal;color:var(--mute);font-size:13px;white-space:nowrap}.cfgtis small{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfgt{display:flex;flex-direction:column;justify-content:center;gap:26px;align-items:center}
+.cfgt button{display:grid;justify-items:center;gap:6px;border:0;background:none;cursor:pointer;color:var(--mute);font:500 12px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;min-height:64px}
+.cfgt svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}.cfgt button.on{color:var(--ink);font-weight:700}
+.cfgv{position:relative;display:grid;place-items:center;min-height:0}.cfgv .cfgd{position:absolute;inset:0;background:none!important}.cfgv .cfgd svg{top:3%;height:94%}.cfgv{background:radial-gradient(ellipse at 50% 42%,#faf9f7,#e9e6e1)}
+.cfgback{position:absolute;left:10px;bottom:18px;width:52px;height:52px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;text-decoration:none;color:var(--ink);font-size:26px;background:rgba(255,255,255,.6)}
+.cfgi{display:flex;flex-direction:column;align-items:flex-end;text-align:end;padding:34px 30px;gap:8px}
+.cfgi h1{font-size:clamp(28px,3vw,44px);font-weight:500;line-height:1.1}
+.cfgprix{font:600 34px Sora,sans-serif;margin:8px 0 6px;display:grid}.cfgprix small{font:400 13px Inter,sans-serif;color:var(--mute)}
+.cfgnext{min-width:220px;background:var(--bx);border-color:var(--bx)}
+.cfgdesc{color:var(--mute);font-size:15px;margin-top:14px}.cfgsel{display:flex;gap:8px;align-items:center;font-weight:500}
+@media (max-width:1100px){.cfg{grid-template-columns:minmax(230px,280px) 80px minmax(0,1fr)}.cfgi{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-end;padding:14px 20px;background:var(--card);border-top:1px solid var(--line)}.cfg{height:auto;min-height:calc(100vh - 148px);grid-template-rows:minmax(480px,calc(100vh - 260px)) auto}.cfgdesc{display:none}}
+@media (max-width:700px){
+  .cfg{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;height:auto}
+  .cfgv{order:1;height:52vh}.cfgt{order:2;flex-direction:row;justify-content:space-around;background:var(--card);border-block:1px solid var(--line);padding:4px 0}
+  .cfgi{order:3;padding:12px 14px}.cfgi h1{font-size:24px;width:100%}.cfgp{order:4;overflow:visible;padding:16px 14px 30px}
+  .cfgo{grid-template-columns:repeat(3,minmax(0,1fr))}.cfgtis .sw{height:80px}.cfgnext{min-width:0;flex:1}
+}
+
+/* morphologie */
+.morpho h3{margin:20px 0 10px}.morpho .form{max-width:420px;margin-top:14px}
+.mochoix{display:grid;grid-template-columns:repeat(3,minmax(0,150px));gap:12px}
+.mochoix button{display:grid;justify-items:center;gap:6px;padding:12px 8px 10px;border-radius:18px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font:500 15px Inter,sans-serif;color:var(--mute)}
+.mochoix svg{width:72px;height:72px}.mochoix button.on{border-color:var(--bx);color:var(--bx);box-shadow:inset 0 0 0 1px var(--bx);font-weight:700}
+.morpho .acts{margin-top:24px}
+@media (max-width:600px){.mochoix{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mochoix svg{width:56px;height:56px}}
