@@ -1,7 +1,7 @@
 :root{--bg:#f7f6f4;--card:#fff;--ink:#1d1c1f;--mute:#6b686e;--line:#e3e0dc;--ko:#b0283c}
 *{box-sizing:border-box}html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:17px/1.5 "Plus Jakarta Sans",system-ui,sans-serif}
-h1,h2{font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-weight:750;line-height:1.15;letter-spacing:-.025em;margin:0 0 .4em}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:Sora,system-ui,sans-serif;font-weight:650;line-height:1.15;letter-spacing:-.025em;margin:0 0 .4em}
 label{display:block;font-size:15px;color:var(--mute);margin:14px 0 6px}
 input,select{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);min-height:50px}
 input:focus,select:focus{outline:2px solid var(--ink);outline-offset:1px}
