@@ -1,4 +1,4 @@
-/* Faty Habilleur — moteur de métrage (placement automatique des pièces sur la laize).
+/* Triza — moteur de métrage (placement automatique des pièces sur la laize).
    Indépendant de l'affichage : utilisable tel quel dans l'application web (V4).
 
    Repère : x en travers du rouleau (0 = lisière), y le long du rouleau (droit-fil), en cm.

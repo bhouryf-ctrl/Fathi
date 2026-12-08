@@ -1,4 +1,4 @@
-/* Faty Habilleur — croquis des modèles (dessin technique de face, comme dans un book de tailleur).
+/* Triza — croquis des modèles (dessin technique de face, comme dans un book de tailleur).
    Dessin.svg(modele, options, tissu, {urlTissu}) -> chaîne SVG
    Le dessin suit le modèle et ses options (revers, boutons, poches, pinces, revers du bas, gilet…)
    et il est rempli avec la vraie photo du tissu choisi : le client voit son costume, pas une photo d'ambiance. */

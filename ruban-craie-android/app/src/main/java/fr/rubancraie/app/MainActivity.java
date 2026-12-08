@@ -36,7 +36,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 
-/** Affiche l'application de l'atelier Faty Habilleur, embarquée dans les assets, dans une WebView plein écran. */
+/** Affiche l'application de l'atelier Triza, embarquée dans les assets, dans une WebView plein écran. */
 public class MainActivity extends Activity {
 
     private static final String HOST = "appassets.androidplatform.net";
@@ -107,14 +107,14 @@ public class MainActivity extends Activity {
 
     /** Pont appelé depuis la page : impression des patrons (PDF à l'échelle 1:1), fichiers pour le traceur, sauvegardes. */
     private class Bridge {
-        /** Enregistre un fichier dans Téléchargements/FatyAtelier (ou le dossier de l'application avant Android 10).
+        /** Enregistre un fichier dans Téléchargements/Triza (ou le dossier de l'application avant Android 10).
          *  Renvoie l'emplacement lisible, ou une chaîne vide en cas d'échec. */
         @JavascriptInterface
         public String saveFile(String base64, String name, String mime) {
             try {
                 Uri u = writeDownload(Base64.decode(base64, Base64.DEFAULT), clean(name), mime);
                 if (u == null) return "";
-                return android.os.Build.VERSION.SDK_INT >= 29 ? "Téléchargements/FatyAtelier/" + clean(name) : u.getPath();
+                return android.os.Build.VERSION.SDK_INT >= 29 ? "Téléchargements/Triza/" + clean(name) : u.getPath();
             } catch (Exception e) {
                 return "";
             }
@@ -171,14 +171,14 @@ public class MainActivity extends Activity {
         return n.isEmpty() ? "fichier" : n;
     }
 
-    /** Écrit les octets dans Téléchargements/FatyAtelier (Android 10+) ou dans le dossier Documents de l'application. */
+    /** Écrit les octets dans Téléchargements/Triza (Android 10+) ou dans le dossier Documents de l'application. */
     private Uri writeDownload(byte[] data, String name, String mime) throws Exception {
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             ContentResolver cr = getContentResolver();
             ContentValues v = new ContentValues();
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
             v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/FatyAtelier");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Triza");
             Uri u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             if (u == null) return null;
             try (OutputStream o = cr.openOutputStream(u)) { if (o == null) return null; o.write(data); }

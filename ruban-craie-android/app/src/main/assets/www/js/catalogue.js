@@ -1,4 +1,4 @@
-/* Faty Habilleur — référentiel de l'atelier : mesures, types de modèles, options, contrôles, estimations,
+/* Triza — référentiel de l'atelier : mesures, types de modèles, options, contrôles, estimations,
    et données d'exemple du premier lancement. Indépendant de l'affichage. */
 (function (root) {
   'use strict';
@@ -99,7 +99,7 @@
 
   // ---------- données d'exemple (premier lancement) ----------
   function graine() {
-    const at = {id: 'atelier-1', nom: 'Faty Habilleur', tailleur: 'Le tailleur', devise: '€', pin: null, traceur: 91, couture: 1, marge: 10, lisiere: 1,
+    const at = {id: 'atelier-1', nom: 'Mon atelier', tailleur: 'Le tailleur', devise: '€', pin: null, traceur: 91, couture: 1, marge: 10, lisiere: 1,
       prixClient: 'tissu+façon', dir: 'ltr', seq: 1, cree: new Date().toISOString()};
     const T = (id, nom, comp, poids, laize, motif, raccord, vente, achat, couleur, sens, seuil = 3) =>
       ({id, ref: id.toUpperCase(), nom, photo: 'fab/' + id + '.jpg', composition: comp, poids, laize, motif, raccord, prixVente: vente, prixAchat: achat, couleur, sens: !!sens, seuil});

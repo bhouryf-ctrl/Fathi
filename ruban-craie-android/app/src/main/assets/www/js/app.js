@@ -1,4 +1,4 @@
-/* Faty Habilleur — application de l'atelier (tablette du tailleur). Affichage seulement :
+/* Triza — application de l'atelier (tablette du tailleur). Affichage seulement :
    les données sont dans store.js, les calculs dans commande.js, metrage.js et vendor/patron.js. */
 (function () {
   'use strict';
@@ -54,7 +54,7 @@
   // ---------- sauvegarde (ENF-08) ----------
   const jourIso = () => new Date().toISOString().slice(0, 10);
   async function sauvegarder(auto) {
-    const o = await S.exporter(), txt = JSON.stringify(o), nom = 'faty-atelier-sauvegarde-' + jourIso() + '.json', B = bridge();
+    const o = await S.exporter(), txt = JSON.stringify(o), nom = 'triza-sauvegarde-' + jourIso() + '.json', B = bridge();
     let msg;
     if (B && B.saveFile) { const bytes = new TextEncoder().encode(txt); const r = B.saveFile(b64(bytes), nom, 'application/json'); msg = r ? 'Sauvegarde enregistrée dans ' + r : 'La sauvegarde a échoué.'; if (!r) return msg; }
     else if (auto) return null; // dans un navigateur, pas de sauvegarde silencieuse : le bandeau de l'accueil le rappelle
@@ -73,7 +73,7 @@
   const PRES_OK = /^(magazine|modele|cmd\/[^/]+\/(tissu|recap))/;
   function verrouHtml() {
     const cree = !D.atelier.pin, titre = cree ? (WEB ? 'Choisissez un code du tailleur' : 'Choisissez un code PIN') : ui.apres ? 'Code du tailleur pour continuer' : 'Atelier verrouillé';
-    return `<div class="lock"><div class="lockbox"><p class="logo">Faty Habilleur</p><h1>${titre}</h1>
+    return `<div class="lock"><div class="lockbox"><p class="logo"><img src="img/logo-triza-sombre.svg" alt="Triza"></p><h1>${titre}</h1>
       <p class="lead">${cree ? (WEB ? 'Quatre chiffres. Il sera demandé pour reprendre la tablette quand le client a fini de regarder.' : 'Quatre chiffres. Il protège les données de vos clients sur cette tablette.') : ui.apres ? 'La suite se fait sans le client : le tailleur saisit son code.' : 'Saisissez votre code pour ouvrir l\'atelier.'}</p>
       <div class="dots" aria-label="${ui.pin.length} chiffres saisis">${[0, 1, 2, 3].map(i => `<i class="${i < ui.pin.length ? 'on' : ''}"></i>`).join('')}</div>
       <p class="warn" id="pinmsg" role="alert"></p>
@@ -99,8 +99,8 @@
     const nav = [['accueil', 'Accueil'], ['clients', 'Clients'], ['magazine', 'Modèles'], ['stock', 'Stock'], ['reglages', 'Réglages']]
       .map(([k, n]) => `<a href="#/${k}" class="${r0 === k || (k === 'clients' && r0 === 'client') || (k === 'stock' && r0 === 'tissu') ? 'on' : ''}">${svgI(k)}<span>${n}</span></a>`).join('');
     return `<div class="app ${ui.pres ? 'pres' : ''}">
-      ${ui.pres ? '' : `<nav class="rail" aria-label="Menu"><a class="brand" href="#/accueil" aria-label="Accueil">F</a>${nav}${WEB ? `<button class="lockbtn" data-act="deconnexion" aria-label="Se déconnecter">${svgI('cadenas')}<span>Quitter</span></button>` : `<button class="lockbtn" data-act="verrouiller" aria-label="Verrouiller">${svgI('cadenas')}<span>Verrouiller</span></button>`}</nav>`}
-      <div class="main"><header class="top"><p class="logo">Faty Habilleur</p><div class="sp"></div>
+      ${ui.pres ? '' : `<nav class="rail" aria-label="Menu"><a class="brand" href="#/accueil" aria-label="Accueil"><img src="img/logo-triza-clair.svg" alt="Triza"></a>${nav}${WEB ? `<button class="lockbtn" data-act="deconnexion" aria-label="Se déconnecter">${svgI('cadenas')}<span>Quitter</span></button>` : `<button class="lockbtn" data-act="verrouiller" aria-label="Verrouiller">${svgI('cadenas')}<span>Verrouiller</span></button>`}</nav>`}
+      <div class="main"><header class="top"><p class="logo"><img src="img/logo-triza-ligne.svg" alt="Triza"></p><div class="sp"></div>
         ${ui.pres ? `<span class="presTag">${svgI('oeil')} Écran du client</span><button class="btn ghost" data-act="finPres">Reprendre la tablette</button>`
           : `<button class="btn ghost" data-act="presentation" title="Cache les prix d'achat, le stock et les autres clients">${svgI('oeil')} Montrer au client</button>`}
       </header><main id="vue">${contenu}</main></div></div>
@@ -506,7 +506,7 @@
       ${WEB && ui.compte ? vCompte() : ''}
       <section><div class="card pad"><h2>Modèles du magazine</h2><div class="ordl">${D.modeles.map(m => `<a class="ord" href="#/reglages/modele/${esc(m.id)}">${dessin(m, null, null, 'sw')}<span><b>${esc(m.nom)}</b><small>${esc(C.TYPES.find(t => t.id === m.type)?.n)} · façon ${money(m.facon)}${m.actif === false ? ' · retiré' : ''}</small></span></a>`).join('')}</div>
         <button class="btn p w" data-act="nouveauModele">＋ Nouveau modèle</button></div>
-        <div class="card pad"><h2>${WEB ? 'Copie des données' : 'Sauvegarde'}</h2>${WEB ? '<p>Vos données sont enregistrées en ligne, sur votre compte. Vous pouvez aussi en garder une copie sur cet appareil.</p>' : `<p>Dernière sauvegarde : ${a.sauvegarde ? dateFr(a.sauvegarde) + ' à ' + heureFr(a.sauvegarde) : 'jamais'}. ${bridge() ? 'Sauvegarde automatique chaque jour dans Téléchargements/FatyAtelier.' : ''}</p>`}
+        <div class="card pad"><h2>${WEB ? 'Copie des données' : 'Sauvegarde'}</h2>${WEB ? '<p>Vos données sont enregistrées en ligne, sur votre compte. Vous pouvez aussi en garder une copie sur cet appareil.</p>' : `<p>Dernière sauvegarde : ${a.sauvegarde ? dateFr(a.sauvegarde) + ' à ' + heureFr(a.sauvegarde) : 'jamais'}. ${bridge() ? 'Sauvegarde automatique chaque jour dans Téléchargements/Triza.' : ''}</p>`}
         <div class="acts"><button class="btn p" data-act="sauver">Exporter toutes les données</button><label class="btn">Importer une sauvegarde<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
         <p class="small">L'export contient les clients, les mesures, les commandes, le stock et les photos, dans un seul fichier.</p>
         <button class="link danger" data-act="reset">Effacer toutes les données ${WEB ? 'du compte' : 'de la tablette'}</button></div></section></div></div>`;

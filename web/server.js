@@ -1,4 +1,4 @@
-/* Faty Habilleur — version web (V4) : un compte par tailleur, ses données séparées des autres.
+/* Triza — version web (V4) : un compte par tailleur, ses données séparées des autres.
    Sert l'application de l'atelier (le même code que l'app Android : ruban-craie-android/app/src/main/assets/www)
    et une API JSON. Données dans PostgreSQL (DATABASE_URL).
 
@@ -308,5 +308,5 @@ const serveur = http.createServer(async (req, res) => {
 });
 
 if (!process.env.DATABASE_URL) { console.error('Démarrage impossible : la variable DATABASE_URL (adresse de la base PostgreSQL) n\'est pas renseignée.'); process.exit(1); }
-migrer().then(() => serveur.listen(PORT, () => console.log('Faty Habilleur web sur le port', PORT, '· application :', WWW)))
+migrer().then(() => serveur.listen(PORT, () => console.log('Triza web sur le port', PORT, '· application :', WWW)))
   .catch(e => { console.error('Démarrage impossible :', e.message || e.code || e); process.exit(1); });

@@ -1,4 +1,4 @@
-/* Faty Habilleur — tracé de patrons sur mesure (pantalon de costume homme).
+/* Triza — tracé de patrons sur mesure (pantalon de costume homme).
    Construction classique de tailleur à partir des mesures : devant, dos, ceinture.
    Unités : centimètres, x vers la droite, y vers le bas (0 = haut du pantalon, sous la ceinture).
    Patron.pantalon(mesures, options) -> {pieces, checks, size}

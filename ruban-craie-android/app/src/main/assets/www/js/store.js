@@ -1,4 +1,4 @@
-/* Faty Habilleur — données de l'atelier : sur la tablette (IndexedDB) ou sur le serveur (version web, window.FATY_WEB).
+/* Triza — données de l'atelier : sur la tablette (IndexedDB) ou sur le serveur (version web, window.FATY_WEB).
    Toutes les fiches portent l'identifiant d'atelier (prêt pour plusieurs ateliers en V4).
    Indépendant de l'affichage.
 

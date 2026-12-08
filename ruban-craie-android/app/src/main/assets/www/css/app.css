@@ -1,4 +1,4 @@
-/* Faty Habilleur — atelier. Tablette en paysage, grandes zones tactiles.
+/* Triza — atelier. Tablette en paysage, grandes zones tactiles.
    Propriétés logiques (inline/block) partout : l'interface se retourne en droite à gauche (arabe). */
 :root{--bg:#f7f6f4;--alt:#efedea;--card:#fff;--ink:#1d1c1f;--mute:#6b686e;--line:#e3e0dc;--ox:#2b2a2e;--ox2:#2b2a2e;--gold:#a8a39c;--chalk:#6b686e;--ok:#1d1c1f;--ko:#b0283c;--rail:#1d1c1f;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
@@ -171,3 +171,5 @@ details.ctl{margin-block-start:10px}
 .pview .croquis,.pview .etoffe{position:absolute;inset:0}.pview .etoffe{background:#ddd center/cover}
 @media (max-width:900px){.tis .apercu{order:-1}.tis .pview{aspect-ratio:auto;height:40vh}}
 .recap .prix{margin-block:6px 18px}
+.rail .brand img{width:58px;height:auto;display:block}
+.logo img{height:40px;width:auto;display:block}.lockbox .logo img{height:auto;width:min(320px,80vw);margin:auto}

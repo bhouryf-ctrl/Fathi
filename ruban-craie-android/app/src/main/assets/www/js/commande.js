@@ -1,4 +1,4 @@
-/* Faty Habilleur — calculs d'une commande : patron, métrage, prix. Indépendant de l'affichage.
+/* Triza — calculs d'une commande : patron, métrage, prix. Indépendant de l'affichage.
    Calcul.contexte(cmd) -> {modele, type, pcs, mes (valeurs + aisances), client}
    Calcul.patronPantalon(ctx) -> patron (Patron.pantalon) ou null si mesures incomplètes
    Calcul.metrage(ctx, tissu, atelier, rapide) -> {metres, detail:[{pc, m, methode}], plan, patron}  (rapide : aperçu, un peu plus large)
