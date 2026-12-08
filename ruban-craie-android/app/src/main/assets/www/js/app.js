@@ -35,7 +35,7 @@
     accueil: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-4 3.4-6 6.5-6s5.7 2 6.5 6"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c2 .8 3.2 2.8 3.5 6"/>',
     magazine: '<path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1z"/><path d="M21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z"/>', stock: '<rect x="3" y="9" width="18" height="11" rx="1"/><ellipse cx="7" cy="9" rx="3" ry="5"/><path d="M7 4h11a3 5 0 0 1 0 10"/>',
     reglages: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
-    oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'}[n] || '');
+    oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', plus: '<path d="M12 5v14M5 12h14"/>', cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'}[n] || '');
   const svgI = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${icone(n)}</svg>`;
 
   // ---------- sortie des PDF (pont Android ou téléchargement) ----------
@@ -96,14 +96,18 @@
   // ---------- coquille ----------
   function shell(route, contenu) {
     const r0 = route.split('/')[0];
-    const nav = [['accueil', 'Accueil'], ['clients', 'Clients'], ['magazine', 'Modèles'], ['stock', 'Stock'], ['reglages', 'Réglages']]
-      .map(([k, n]) => `<a href="#/${k}" class="${r0 === k || (k === 'clients' && r0 === 'client') || (k === 'stock' && r0 === 'tissu') ? 'on' : ''}">${svgI(k)}<span>${n}</span></a>`).join('');
+    const actif = k => r0 === k || (k === 'clients' && r0 === 'client') || (k === 'stock' && r0 === 'tissu') || (k === 'magazine' && r0 === 'modele');
+    const tab = ([k, n]) => k === '+' ? `<button class="tabplus" data-act="nouvelleCommande"><i>${svgI('plus')}</i><span>Commande</span></button>`
+      : `<a href="#/${k}" class="${actif(k) ? 'on' : ''}">${svgI(k)}<span>${n}</span></a>`;
+    const nav = [['accueil', 'Accueil'], ['clients', 'Clients'], ['+'], ['magazine', 'Modèles'], ['stock', 'Stock']].map(tab).join('');
     return `<div class="app ${ui.pres ? 'pres' : ''}">
-      ${ui.pres ? '' : `<nav class="rail" aria-label="Menu"><a class="brand" href="#/accueil" aria-label="Accueil"><img src="img/logo-triza-clair.svg" alt="Triza"></a>${nav}${WEB ? `<button class="lockbtn" data-act="deconnexion" aria-label="Se déconnecter">${svgI('cadenas')}<span>Quitter</span></button>` : `<button class="lockbtn" data-act="verrouiller" aria-label="Verrouiller">${svgI('cadenas')}<span>Verrouiller</span></button>`}</nav>`}
-      <div class="main"><header class="top"><p class="logo"><img src="img/logo-triza-ligne.svg" alt="Triza"></p><div class="sp"></div>
-        ${ui.pres ? `<span class="presTag">${svgI('oeil')} Écran du client</span><button class="btn ghost" data-act="finPres">Reprendre la tablette</button>`
-          : `<button class="btn ghost" data-act="presentation" title="Cache les prix d'achat, le stock et les autres clients">${svgI('oeil')} Montrer au client</button>`}
-      </header><main id="vue">${contenu}</main></div></div>
+      <div class="main"><header class="top"><a class="logo" href="#/accueil" aria-label="Accueil"><img src="img/logo-triza-ligne.svg" alt="Triza"></a><div class="sp"></div>
+        ${ui.pres ? `<span class="presTag">${svgI('oeil')} Écran du client</span><button class="btn ghost" data-act="finPres">Reprendre</button>`
+          : `<button class="btn ghost" data-act="presentation" title="Cache les prix d'achat, le stock et les autres clients">${svgI('oeil')} Montrer au client</button>
+             <a class="ibtn ${r0 === 'reglages' ? 'on' : ''}" href="#/reglages" aria-label="Réglages" title="Réglages">${svgI('reglages')}</a>
+             <button class="ibtn" data-act="${WEB ? 'deconnexion' : 'verrouiller'}" aria-label="${WEB ? 'Se déconnecter' : 'Verrouiller'}" title="${WEB ? 'Se déconnecter' : 'Verrouiller'}">${svgI('cadenas')}</button>`}
+      </header><main id="vue">${contenu}</main></div>
+      ${ui.pres ? '' : `<nav class="tabbar" aria-label="Menu">${nav}</nav>`}</div>
       ${ui.modal ? `<div class="modal" role="dialog" aria-modal="true"><div class="mbox">${ui.modal}</div></div>` : ''}
       <div id="toast" class="toast" role="status" ${ui.toast ? '' : 'hidden'}>${esc(ui.toast)}</div>`;
   }
@@ -152,13 +156,20 @@
     const actives = D.commandes.filter(c => !['livré', 'annulée'].includes(c.statut)).sort((a, b) => (b.modifie || b.cree).localeCompare(a.modifie || a.cree));
     const alertes = D.tissus.filter(t => S.stockTissu(t.id).dispo < (+t.seuil || 0));
     const sv = D.atelier.sauvegarde, vieille = !WEB && (!sv || (Date.now() - new Date(sv)) > 36e5 * 24 * 2);
+    const F = {tout: [actives, 'En cours'], essai: [actives.filter(c => c.statut === 'coupé' || c.statut === 'essayage'), 'Essayages'], livrer: [actives.filter(c => c.statut === 'terminé'), 'À livrer']};
+    const hf = F[ui.homeF] ? ui.homeF : 'tout', [liste] = F[hf];
+    const tuile = k => `<button class="tile ${hf === k ? 'on' : ''}" data-act="homeF" data-v="${k}"><b>${F[k][0].length}</b><span>${F[k][1]}</span></button>`;
     const ligne = c => { const cl = client(c.client), m = modele(c.modele), [lib, href] = suite(c);
-      return `<div class="todo"><a class="todoi" href="#/cmd/${esc(c.id)}"><b>${esc(cl ? cl.nom : 'Client supprimé')}</b><small>${esc(m ? m.nom : 'Modèle pas encore choisi')}</small></a><a class="btn p" href="${href}">${lib} ›</a></div>`; };
+      return `<div class="todo"><a class="todoi" href="#/cmd/${esc(c.id)}"><b>${esc(cl ? cl.nom : 'Client supprimé')}</b><small>${esc(m ? m.nom : 'Modèle à choisir')}</small></a><a class="btn p" href="${href}">${lib} ›</a></div>`; };
+    const recents = [...D.clients].sort((a, b) => (b.modifie || b.cree || '').localeCompare(a.modifie || a.cree || '')).slice(0, 6);
     return `<div class="band home"><p class="kick">${new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'})}</p><h1>Bonjour, ${esc(D.atelier.tailleur)}</h1>
-      <div class="bigacts"><button class="hero1" data-act="nouvelleCommande"><span>＋</span>Nouvelle commande</button><a class="hero2" href="#/clients">Mes clients</a></div>
-      <h2>À faire <small>(${actives.length})</small></h2>${actives.length ? `<div class="todol">${actives.map(ligne).join('')}</div>` : '<div class="empty">Rien en cours. Touchez « Nouvelle commande » pour commencer.</div>'}
-      ${alertes.length ? `<p class="note">Stock bas : ${alertes.map(t => esc(t.nom)).join(', ')}. <a href="#/stock">Voir le stock</a></p>` : ''}
-      ${vieille ? `<p class="note">${sv ? 'Dernière sauvegarde le ' + dateFr(sv) + '.' : 'Aucune sauvegarde pour le moment.'} <button class="link" data-act="sauver">Sauvegarder maintenant</button></p>` : ''}</div>`;
+      <button class="hero1" data-act="nouvelleCommande"><span>＋</span>Nouvelle commande</button>
+      <div class="tiles">${tuile('tout')}${tuile('essai')}${tuile('livrer')}<a class="tile ${alertes.length ? 'alerte' : ''}" href="#/stock"><b>${alertes.length}</b><span>Stock bas</span></a></div>
+      <div class="dash"><section><h2>${F[hf][1]}</h2>${liste.length ? `<div class="todol">${liste.map(ligne).join('')}</div>` : `<div class="empty">${hf === 'tout' ? 'Rien en cours.' : 'Aucune.'}</div>`}</section>
+      <aside><h2>Clients récents</h2>${recents.length ? `<div class="recents">${recents.map(c => `<a class="rc" href="#/client/${esc(c.id)}"><i>${esc((c.nom || '?').trim().charAt(0).toUpperCase())}</i><span>${esc(c.nom)}</span></a>`).join('')}</div>` : '<div class="empty">Aucun client.</div>'}
+        <a class="btn w" href="#/clients">Tous les clients</a>
+        ${alertes.length ? `<h2>Stock bas</h2><div class="recents">${alertes.map(t => `<a class="rc" href="#/tissu/${esc(t.id)}"><i class="sw" style="${swatch(t)}"></i><span>${esc(t.nom)}</span></a>`).join('')}</div>` : ''}</aside></div>
+      ${vieille ? `<p class="note">${sv ? 'Dernière sauvegarde le ' + dateFr(sv) + '.' : 'Aucune sauvegarde.'} <button class="link" data-act="sauver">Sauvegarder</button></p>` : ''}</div>`;
   }
 
   // ---------- E4 Clients ----------
@@ -201,7 +212,7 @@
       ${m ? `<article class="page" id="page">${dessin(m, cmd && cmd.modele === m.id ? cmd.options : null, cmd && tissu(cmd.tissu))}
         <div class="txt"><p class="kick">${esc(C.TYPES.find(t => t.id === m.type)?.n || '')} · ${esc(m.coupe)}</p><h1>${esc(m.nom)}</h1><p class="lead">${esc(m.description)}</p>
         <p class="occ">${(m.occasions || []).map(o => `<span>${esc(o)}</span>`).join('')}</p>
-        <div class="acts"><a class="btn big" href="#/modele/${esc(m.id)}${cmd ? '/' + esc(cmd.id) : ''}">Voir le modèle</a><button class="btn p big" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="${esc(cmdId || '')}">Je choisis ce modèle</button></div>
+        <div class="acts"><a class="btn big" href="#/modele/${esc(m.id)}${cmd ? '/' + esc(cmd.id) : ''}">Détails</a><button class="btn p big" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="${esc(cmdId || '')}"><b>Choisir ›</b></button></div>
         ${cl && !ui.pres ? `<p class="small">Pour ${esc(cl.nom)} · ${esc(cmd.id)}</p>` : ''}</div>
         <button class="pg prev" data-act="mag" data-v="-1" aria-label="Page précédente" ${ui.mag ? '' : 'disabled'}>‹</button><button class="pg next" data-act="mag" data-v="1" aria-label="Page suivante" ${ui.mag < list.length - 1 ? '' : 'disabled'}>›</button></article>
         <p class="folio">${ui.mag + 1} / ${list.length}</p>` : '<div class="empty">Aucun modèle pour ces filtres.</div>'}</div>`;
@@ -219,12 +230,12 @@
         ${!cmd ? '<p class="small">Les options se choisissent une fois le modèle attaché à une commande.</p>' : ''}
         <h3>Tissus conseillés</h3><div class="swl">${(m.conseilles || []).map(tissu).filter(Boolean).map(t => `<figure><span class="sw big" style="${swatch(t)}"></span><figcaption>${esc(t.nom)}</figcaption></figure>`).join('') || '<span class="small">—</span>'}</div>
         ${ui.pres ? '' : `<p class="small">Façon : ${money(m.facon)}</p>`}
-        <div class="acts"><button class="btn p big" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="${esc(cmdId || '')}">${cmd && cmd.modele === m.id ? 'Continuer' : 'Je choisis ce modèle'}</button></div></div></div></div>`;
+        <div class="acts"><button class="btn p big" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="${esc(cmdId || '')}">${cmd && cmd.modele === m.id ? 'Continuer ›' : 'Choisir ›'}</button></div></div></div></div>`;
   }
   function defautsOptions(m) { const t = C.TYPES.find(x => x.id === m.type); return Object.fromEntries(C.optionsPour(t ? t.pc : []).map(o => [o.k, (m.defauts || {})[o.k] || o.v[0]])); }
 
   // ---------- commande ----------
-  const ETAPES = [['modele', 'Modèle'], ['mesures', 'Mesures'], ['tissu', 'Tissu'], ['recap', 'Validation'], ['patron', 'Patron'], ['coupe', 'Coupe']];
+  const ETAPES = [['modele', 'Modèle'], ['mesures', 'Mesures'], ['tissu', 'Tissu'], ['recap', 'Valider'], ['patron', 'Patron'], ['coupe', 'Coupe']];
   function etapeCourante(c) {
     if (!c.modele) return 'modele';
     if (!c.mesure) return 'mesures';
@@ -235,8 +246,9 @@
   }
   function stepper(c, et) {
     const i0 = ETAPES.findIndex(e => e[0] === etapeCourante(c)), ic = ETAPES.findIndex(e => e[0] === (et === 'metrage' ? 'recap' : et));
-    return `<ol class="steps">${ETAPES.map(([k, n], i) => { const href = k === 'modele' ? `#/magazine/${c.id}` : `#/cmd/${c.id}/${k}`, cls = i === ic ? 'on' : i < i0 ? 'ok' : '';
-      return `<li class="${cls}">${i <= Math.max(i0, ic) ? `<a href="${href}">` : '<span>'}<i>${i < i0 && i !== ic ? '✓' : i + 1}</i>${n}${i <= Math.max(i0, ic) ? '</a>' : '</span>'}</li>`; }).join('')}</ol>`;
+    const groupe = ic >= 4 ? [4, 6] : [0, 4], tot = groupe[1] - groupe[0];
+    return `<p class="stepn">${ic >= 4 ? 'Atelier' : 'Commande'} · étape ${ic - groupe[0] + 1} sur ${tot}</p><ol class="steps">${ETAPES.map(([k, n], i) => { if (i < groupe[0] || i >= groupe[1]) return ''; const href = k === 'modele' ? `#/magazine/${c.id}` : `#/cmd/${c.id}/${k}`, cls = i === ic ? 'on' : i < i0 ? 'ok' : '';
+      return `<li class="${cls}">${i <= Math.max(i0, ic) ? `<a href="${href}">` : '<span>'}<i>${i < i0 && i !== ic ? '✓' : i - groupe[0] + 1}</i>${n}${i <= Math.max(i0, ic) ? '</a>' : '</span>'}</li>`; }).join('')}</ol>`;
   }
   // Barre du bas : retour et action suivante, toujours au même endroit.
   function barre(retour, action) {
@@ -577,13 +589,14 @@
     ui.apresClient = apres; render(); setTimeout(() => $('ncNom')?.focus(), 30);
   }
   function modalChoixClient(modeleId) {
-    const cl = [...D.clients].sort((a, b) => (b.modifie || b.cree).localeCompare(a.modifie || a.cree));
-    ui.modal = `<h2>Pour quel client ?</h2>
-      <div class="ncbox"><p class="lbl">Nouveau client</p><div class="form"><label class="w">Nom et prénom<input id="ncNom"></label><label>Téléphone<input id="ncTel" type="tel"></label>
+    const cl = [...D.clients].sort((a, b) => (b.modifie || b.cree || '').localeCompare(a.modifie || a.cree || ''));
+    ui.modal = `<h2>Pour qui ?</h2>
+      ${cl.length ? `<button class="btn big w" id="ncTog" data-act="ncMontrer">＋ Nouveau client</button>` : ''}
+      <div class="ncbox" id="ncbox" ${cl.length ? 'hidden' : ''}><div class="form"><label class="w">Nom et prénom<input id="ncNom"></label><label>Téléphone<input id="ncTel" type="tel"></label>
       <label class="chk w"><input type="checkbox" id="ncOk"> Le client accepte que ses coordonnées et ses mesures soient enregistrées ${OU}.</label></div>
       <button class="btn p big w" data-act="pourNouveau" data-m="${esc(modeleId || '')}">Créer et continuer ›</button></div>
-      ${cl.length ? `<p class="lbl">Ou un client déjà connu</p><input class="search" id="mq" placeholder="Rechercher un nom…" aria-label="Rechercher un client">
-      <div class="ordl scroll">${cl.map(c => `<button class="ord" data-act="pourClient" data-id="${esc(c.id)}" data-m="${esc(modeleId || '')}" data-q="${esc((c.nom + ' ' + (c.tel || '')).toLowerCase())}"><span><b>${esc(c.nom)}</b><small>${esc(c.tel || '')}</small></span><span>›</span></button>`).join('')}</div>` : ''}
+      ${cl.length ? `<p class="lbl">Client déjà venu</p><input class="search" id="mq" placeholder="Rechercher un nom…" aria-label="Rechercher un client">
+      <div class="ordl scroll">${cl.map(c => `<button class="ord" data-act="pourClient" data-id="${esc(c.id)}" data-m="${esc(modeleId || '')}" data-q="${esc((c.nom + ' ' + (c.tel || '')).toLowerCase())}"><span class="av">${esc((c.nom || '?').trim().charAt(0).toUpperCase())}</span><span><b>${esc(c.nom)}</b><small>${esc(c.tel || '')}</small></span><span>›</span></button>`).join('')}</div>` : ''}
       <div class="acts"><button class="btn" data-act="fermer">Annuler</button></div>`;
     render();
   }
@@ -617,6 +630,8 @@
       const cl = S.ajout('clients', {nom, tel: $('ncTel').value.trim(), email: '', morpho: '', notes: '', consentement: $('ncOk').checked ? new Date().toISOString() : null});
       ui.modal = null; const mid = e.dataset.m, id = nouvelleCommande(cl.id, mid); go(mid ? 'modele/' + mid + '/' + id : 'magazine/' + id); },
     nouvelleCommande: () => modalChoixClient(''),
+    homeF: e => { ui.homeF = e.dataset.v; render(); },
+    ncMontrer: () => { const b = $('ncbox'); b.hidden = false; $('ncTog').hidden = true; $('ncNom').focus(); },
     plusMag: () => { ui.plusMag = !(ui.plusMag || ui.f.occ || ui.f.coupe); if (!ui.plusMag) { ui.f.occ = ''; ui.f.coupe = ''; } render(); },
     plusTis: () => { ui.plusTis = !(ui.plusTis || ui.tf.col || ui.tf.prix); if (!ui.plusTis) { ui.tf.col = ''; ui.tf.prix = ''; } render(); },
     psortie: e => { ui.pat.sortie = e.dataset.v; render(); },
