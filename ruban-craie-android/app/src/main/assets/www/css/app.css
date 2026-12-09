@@ -612,3 +612,20 @@ input,select,textarea{border-radius:8px;min-height:44px;font-size:15px}
 .alerte{display:grid;gap:6px;margin:0 0 16px}.alerte a{display:block;background:#fbf1f2;border:1px solid #efd3d8;border-left:3px solid #8e1f33;border-radius:8px;padding:10px 12px;color:#5b1622;text-decoration:none;font-size:14px}
 .condf .chk{display:flex;align-items:center;gap:8px;font-size:14px;align-self:end;min-height:42px}
 .dl{grid-template-columns:fit-content(48%) minmax(0,1fr)}.dl dt,.dl dd{overflow-wrap:anywhere}
+/* prise de mesures : la page tient dans l'écran (tablette), seules la liste et la zone de saisie défilent si besoin */
+@media (min-width:601px){
+  .band:has(> .mes){height:calc(100dvh - 65px);overflow:hidden;display:flex;flex-direction:column;padding-block:14px 10px}
+  .band:has(> .mes)>*:not(.mes){flex:none}
+  .band:has(> .mes)>.hrow{margin-block-end:10px}
+  .band:has(> .mes) .mes{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+  .band:has(> .mes) .mlist{max-height:none;height:100%;overflow:auto}
+  .band:has(> .mes) .mes>:last-child{min-height:0;overflow:auto;scrollbar-width:thin}
+  .band:has(> .mes) .mone{grid-template-columns:minmax(0,.75fr) minmax(0,1fr);height:100%;align-items:stretch}
+  .band:has(> .mes) .mone .fig{display:block;min-height:0;height:100%}
+  .band:has(> .mes) .mone .fig svg{height:100%;width:100%;max-height:100%}
+  .band:has(> .mes) .mval{display:flex;flex-direction:column;gap:8px;min-height:0}
+  .band:has(> .mes) .keys.np{gap:8px}.band:has(> .mes) .keys.np button{height:clamp(44px,7.2dvh,76px)}
+  .band:has(> .mes) .mval h2{font-size:clamp(22px,3dvh,34px)}.band:has(> .mes) .tip{font-size:15px;margin:0}
+  .band:has(> .mes) .pscene{padding-top:16px}.band:has(> .mes) .pscene .pts{height:clamp(120px,24dvh,340px)}
+  .band:has(> .mes) .pscene h2{margin-bottom:8px}.band:has(> .mes) .psheet{padding-block:14px}
+}

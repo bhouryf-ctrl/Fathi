@@ -40,7 +40,9 @@
       <linearGradient id="${id}s" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#3a3a40"/><stop offset=".45" stop-color="#0d0d0f"/><stop offset=".6" stop-color="#2c2c31"/><stop offset="1" stop-color="#0b0b0c"/></linearGradient>
       <linearGradient id="${id}c" x1="0" x2="1"><stop offset="0" stop-color="#e4e3df"/><stop offset=".5" stop-color="#fbfbf9"/><stop offset="1" stop-color="#e4e3df"/></linearGradient>
       <radialGradient id="${id}L" gradientUnits="userSpaceOnUse" cx="124" cy="60" r="330"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".3" stop-color="#fff" stop-opacity=".02"/><stop offset=".65" stop-color="#000" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></radialGradient>
-      <linearGradient id="${id}m" x1="0" x2="1"><stop offset="0" stop-color="#c08d6c"/><stop offset=".3" stop-color="#e6bc9c"/><stop offset=".6" stop-color="#dcae8d"/><stop offset="1" stop-color="#b07e5f"/></linearGradient>
+      <linearGradient id="${id}m" x1="0" x2="1"><stop offset="0" stop-color="#b9b2a7"/><stop offset=".35" stop-color="#e6e1d9"/><stop offset=".6" stop-color="#d9d3c9"/><stop offset="1" stop-color="#a59e92"/></linearGradient>
+      <radialGradient id="${id}o"><stop offset="0" stop-color="#4a2618" stop-opacity="1"/><stop offset="1" stop-color="#4a2618" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${id}w"><stop offset="0" stop-color="#fff4ea" stop-opacity="1"/><stop offset="1" stop-color="#fff4ea" stop-opacity="0"/></radialGradient>
       <radialGradient id="${id}F" gradientUnits="userSpaceOnUse" cx="147" cy="-16" r="30"><stop offset="0" stop-color="#ebc4a4"/><stop offset=".55" stop-color="#dfae8b"/><stop offset="1" stop-color="#b27a59"/></radialGradient>
       <linearGradient id="${id}H" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a5a3c"/><stop offset=".5" stop-color="#5a3f28"/><stop offset="1" stop-color="#3e2a1a"/></linearGradient>
       <linearGradient id="${id}T" x1="0" x2="1"><stop offset="0" stop-color="#2c4479"/><stop offset=".5" stop-color="#4766a8"/><stop offset="1" stop-color="#2c4479"/></linearGradient>
@@ -52,7 +54,7 @@
       <filter id="${id}B" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.6"/></filter>
       <filter id="${id}d" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.028" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
     </defs>`;
-    const tissuSur = (cmds, miroir, fill = remp) => { const p = d(cmds, miroir); return `<path d="${p}" fill="${fill}" filter="url(#${id}d)"/><path d="${p}" fill="url(#${id}h)"/><path d="${p}" fill="url(#${id}L)"/><path d="${p}" fill="none" stroke="${LIGNE}" stroke-width="1.1" stroke-linejoin="round"/>`; };
+    const tissuSur = (cmds, miroir, fill = remp) => { const p = d(cmds, miroir); return `<path d="${p}" fill="${fill}"/><path d="${p}" fill="url(#${id}h)"/><path d="${p}" fill="url(#${id}L)"/><path d="${p}" fill="none" stroke="${LIGNE}" stroke-width="1.1" stroke-linejoin="round"/>`; };
     const ombre = (cmds, miroir, w = 4, o = .4, f = 'b') => `<path d="${d(cmds, miroir)}" fill="none" stroke="#000" stroke-opacity="${o}" stroke-width="${w}" stroke-linecap="round" filter="url(#${id}${f})"/>`;
     const lumiere = (cmds, miroir, w = 1.6, o = .22) => `<path d="${d(cmds, miroir)}" fill="none" stroke="#fff" stroke-opacity="${o}" stroke-width="${w}" stroke-linecap="round" filter="url(#${id}b)"/>`;
     const pli = (cmds, miroir, o = .38) => ombre(cmds, miroir, 2.4, o) + lumiere(cmds.map((v, i) => typeof v === 'number' && i % 2 === 0 ? v : typeof v === 'number' ? v - 2.2 : v), miroir);
@@ -60,54 +62,18 @@
     const main = (x1, y1, x2, y2, miroir) => { const c = (x1 + x2) / 2, y = Math.max(y1, y2) - 1;
       const paume = ['M', c - 7, y, 'C', c - 9, y + 9, c - 8, y + 19, c - 4.5, y + 26, 'C', c - 2, y + 31, c + 3, y + 31, c + 5, y + 25, 'C', c + 7, y + 18, c + 7.5, y + 9, c + 6.5, y, 'Z'];
       const pouce = ['M', c + 5.5, y + 5, 'C', c + 10, y + 9, c + 10.5, y + 15, c + 7, y + 19];
-      return `<path d="${d(paume, miroir)}" fill="url(#${id}m)" stroke="rgba(90,52,36,.4)" stroke-width=".7"/><path d="${d(pouce, miroir)}" fill="url(#${id}m)" stroke="rgba(90,52,36,.4)" stroke-width=".7"/>`
-        + trait(['M', c - 3, y + 14, 'Q', c - 2.5, y + 21, c - 1, y + 26], miroir, 'rgba(90,52,36,.3)', .6) + trait(['M', c + 1, y + 15, 'Q', c + 1.5, y + 22, c + 2, y + 28], miroir, 'rgba(90,52,36,.3)', .6) + trait(['M', c - 6, y + 12, 'Q', c - 6, y + 18, c - 4.5, y + 23], miroir, 'rgba(90,52,36,.25)', .6) + ombre(['M', c - 6, y + 2, 'L', c + 6, y + 2], miroir, 3, .35); };
-    // tête et cou : un homme dessiné avec un modelé doux (ombres floutées), de face ou de dos ; légèrement agrandie pour des proportions réalistes
+      return `<path d="${d(paume, miroir)}" fill="url(#${id}m)" stroke="rgba(0,0,0,.2)" stroke-width=".7"/><path d="${d(pouce, miroir)}" fill="url(#${id}m)" stroke="rgba(0,0,0,.22)" stroke-width=".7"/>`
+        + trait(['M', c - 3, y + 14, 'Q', c - 2.5, y + 21, c - 1, y + 26], miroir, 'rgba(0,0,0,.12)', .6) + trait(['M', c + 1, y + 15, 'Q', c + 1.5, y + 22, c + 2, y + 28], miroir, 'rgba(0,0,0,.12)', .6) + trait(['M', c - 6, y + 12, 'Q', c - 6, y + 18, c - 4.5, y + 23], miroir, 'rgba(0,0,0,.1)', .6) + ombre(['M', c - 6, y + 2, 'L', c + 6, y + 2], miroir, 3, .35); };
+    // tête et cou du mannequin de couture, légèrement agrandis pour des proportions réalistes
     const tete = (dosTete) => {
       const g = x => `<g transform="translate(150 36) scale(1.17) translate(-150 -33)">${x}</g>`;
-      const cou = `<path d="M138 -2C139 12 137 20 133 28L167 28C163 20 161 12 162 -2Z" fill="url(#${id}m)"/><path d="M139 4Q150 16 161 4" fill="none" stroke="#5a3424" stroke-opacity=".45" stroke-width="7" filter="url(#${id}Z)"/>`
-        + `<path d="M141 14C143 22 146 28 150 31" fill="none" stroke="#5a3424" stroke-opacity=".18" stroke-width="2" filter="url(#${id}z)"/>`;
-      const oreille = mi => `<path d="${d(['M', 132, -21, 'C', 127, -23, 126, -16, 127, -11, 'C', 128, -6, 130, -3, 133, -4, 'Z'], mi)}" fill="url(#${id}m)" stroke="rgba(110,62,42,.4)" stroke-width=".5"/>` + trait(['M', 130.5, -18, 'C', 129, -15, 129.5, -10, 131.5, -7], mi, 'rgba(110,62,42,.45)', .7);
+      const cou = `<path d="M138 -2C139 12 137 20 133 28L167 28C163 20 161 12 162 -2Z" fill="url(#${id}m)"/><ellipse cx="150" cy="9" rx="13" ry="7" fill="url(#${id}o)" opacity=".55"/>`
+        + `<path d="M141 14C143 22 146 28 150 31" fill="none" stroke="#000" stroke-opacity=".06" stroke-width="1.5"/>`;
+      // mannequin de couture : tête lisse, sans visage
       if (cfg.vignette) return g(`<path d="M138 -2C139 12 137 20 133 28L167 28C163 20 161 12 162 -2Z" fill="url(#${id}m)"/>`);
-      const forme = 'M150 -41C138 -41 131.5 -32 131.5 -19C131.5 -9 133 -1 137 5C140 10 145 13.5 150 13.5C155 13.5 160 10 163 5C167 -1 168.5 -9 168.5 -19C168.5 -32 162 -41 150 -41Z';
-      const visage = `<path d="${forme}" fill="url(#${id}F)"/>`;
-      if (dosTete) return g(cou + oreille(false) + oreille(true) + visage + `<path d="M130.5 -15C127 -35 136 -50 150 -50C164 -50 173 -35 169.5 -15C168.5 -5 164 3 159 6C153 8.5 147 8.5 141 6C136 3 131.5 -5 130.5 -15Z" fill="url(#${id}H)"/>`
-        + [-8, -4, 0, 4, 8].map(k => trait(['M', 150 + k * .6, -48, 'C', 150 + k, -30, 150 + k * 1.3, -10, 150 + k * 1.2, 5], false, k % 8 ? 'rgba(255,240,220,.1)' : 'rgba(0,0,0,.15)', 1.1)).join(''));
-      const mod = (path, fill, op, f = 'Z') => `<path d="${path}" fill="${fill}" opacity="${op}" filter="url(#${id}${f})"/>`;
-      let v = cou + oreille(false) + oreille(true) + visage;
-      // modelé : tempes, orbites, pommettes, côté du nez, menton, mâchoire
-      v += `<clipPath id="${id}cv"><path d="${forme}"/></clipPath><g clip-path="url(#${id}cv)">`
-        + mod('M128 -30C134 -32 136 -10 132 6L128 6Z', '#5a3020', .35) + mod('M172 -30C166 -32 164 -10 168 6L172 6Z', '#5a3020', .45)
-        + mod('M136 -21C139 -25 146 -25 148 -20C146 -15 139 -15 136 -21Z', '#6a3a28', .35, 'z') + mod('M164 -21C161 -25 154 -25 152 -20C154 -15 161 -15 164 -21Z', '#6a3a28', .35, 'z')
-        + mod('M137 -9C141 -12 146 -11 147 -7C144 -4 139 -5 137 -9Z', '#fff2e6', .3) + mod('M163 -9C159 -12 154 -11 153 -7C156 -4 161 -5 163 -9Z', '#fff2e6', .18)
-        + mod('M146 -36C148 -40 153 -40 155 -36L153 -25L147 -25Z', '#fff2e6', .3)
-        + mod('M152.5 -18C154.5 -12 155.5 -7 154 -3L151 -4Z', '#6a3a28', .35, 'z') + mod('M148 -14L149 -6L146 -5Z', '#fff2e6', .3, 'z')
-        + mod('M136 -3C138 8 144 14 150 14C156 14 162 8 164 -3C162 6 156 16 150 16C144 16 138 6 136 -3Z', '#3c2416', .3, 'z') // barbe de trois jours
-        + mod('M138 2C141 10 145 13 150 13C155 13 159 10 162 2C160 8 155 12 150 12C145 12 140 8 138 2Z', '#3c2416', .25, 'z')
-        + mod('M144 8C146 11 154 11 156 8L156 13L144 13Z', '#fff2e6', .12, 'z') + `</g>`;
-      // yeux : blanc, iris, paupière, reflet
-      [false, true].forEach(mi => {
-        v += `<path d="${d(['M', 137.6, -17.6, 'C', 139.6, -19.8, 144, -19.8, 146.2, -17.4, 'C', 144, -16, 139.6, -16, 137.6, -17.6, 'Z'], mi)}" fill="#f1ebe4"/>`;
-        const cx = mi ? 300 - 142.2 : 142.2;
-        v += `<circle cx="${cx}" cy="-17.6" r="1.55" fill="#4b3526"/><circle cx="${cx}" cy="-17.6" r=".75" fill="#140d08"/><circle cx="${cx - .5}" cy="-18.2" r=".38" fill="#fff" opacity=".9"/>`;
-        v += trait(['M', 137.4, -17.6, 'C', 139.6, -20.2, 144.2, -20.2, 146.4, -17.3], mi, '#2a1a12', .9) + trait(['M', 138, -21, 'C', 140, -22.4, 144, -22.4, 146, -20.6], mi, 'rgba(110,62,42,.35)', .5);
-        v += trait(['M', 138.4, -16.2, 'C', 140.5, -15.2, 143.5, -15.2, 145.6, -16.3], mi, 'rgba(110,62,42,.3)', .45);
-        // sourcils : épais vers l'intérieur, effilés vers l'extérieur
-        v += `<path d="${d(['M', 146.8, -23.2, 'C', 144, -25.4, 139.5, -25.6, 136, -23.4, 'C', 139.5, -24.4, 143.5, -24, 146.6, -21.8, 'Z'], mi)}" fill="#3a2618"/>`;
-      });
-      // nez et bouche
-      v += trait(['M', 147.2, -4.2, 'Q', 150, -2.6, 152.8, -4.2], false, 'rgba(90,45,30,.5)', .8)
-        + `<ellipse cx="147.6" cy="-4.1" rx="1" ry=".55" fill="#5a2e20" opacity=".55"/><ellipse cx="152.4" cy="-4.1" rx="1" ry=".55" fill="#5a2e20" opacity=".55"/>`
-        + `<path d="M144.4 3C146.5 1.6 148.6 1.8 150 2.6C151.4 1.8 153.5 1.6 155.6 3C153.4 3.6 146.6 3.6 144.4 3Z" fill="#a0604e"/>`
-        + `<path d="M144.8 3.2C147 3.5 153 3.5 155.2 3.2C154 6.2 146 6.2 144.8 3.2Z" fill="#c08068"/><path d="M147.5 4.6C149 5.2 151 5.2 152.5 4.6" stroke="rgba(255,255,255,.3)" stroke-width=".6" fill="none"/>`
-        + trait(['M', 144.2, 3.1, 'C', 147, 3.9, 153, 3.9, 155.8, 3.1], false, '#6a3428', .6);
-      // cheveux : masse, raie sur le côté, mèches coiffées en arrière
-      v += `<path d="M130.5 -15C127.5 -33 134 -48 148 -51C164 -53 174 -40 170 -15C169.5 -22 168.5 -28 166.5 -31.5C163 -36 157 -37.5 151 -37C146 -36.8 142 -35.5 138 -36C134 -33 131.5 -24 130.5 -15Z" fill="url(#${id}H)"/>`
-        + `<path d="M138 -36C142 -35.5 146 -36.8 151 -37C157 -37.5 163 -36 166.5 -31.5" fill="none" stroke="#2a1b10" stroke-opacity=".5" stroke-width="1.4" filter="url(#${id}z)"/>`
-        + [[131, -20, 136, -44, 148, -49], [134, -30, 140, -46, 152, -50], [138, -35, 145, -47, 158, -49], [143, -36.5, 152, -47, 163, -46], [150, -37, 160, -45, 167, -40], [157, -37, 165, -40, 169, -27], [140, -36, 146, -44, 156, -48]]
-          .map(([a, b, c, e, f, h], i) => trait(['M', a, b, 'Q', c, e, f, h], false, i % 2 ? 'rgba(255,230,200,.16)' : 'rgba(20,12,6,.32)', i % 2 ? .9 : .7)).join('')
-        + `<path d="M141 -47C147 -50 157 -50 163 -45" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="2.4" filter="url(#${id}z)"/>`;
-      return g(v);
+      const forme = 'M150 -44C138 -44 131.5 -34 131.5 -20C131.5 -9 134 0 138 6C141 10.5 145.5 13.5 150 13.5C154.5 13.5 159 10.5 162 6C166 0 168.5 -9 168.5 -20C168.5 -34 162 -44 150 -44Z';
+      return g(cou + `<path d="${forme}" fill="url(#${id}m)" stroke="rgba(0,0,0,.12)" stroke-width=".6"/>`
+        + `<ellipse cx="${dosTete ? 150 : 145}" cy="-26" rx="7" ry="10" fill="url(#${id}w)" opacity=".55"/>`);
     };
     const trait = (cmds, miroir, c = DETAIL, w = .9, extra = '') => `<path d="${d(cmds, miroir)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${extra}/>`;
     const BTH = {'Bordeaux': '#a3243b', 'Moutarde': '#d9a51c', 'Blanche': '#f6f4ee'}[o.boutonniere] || '';
