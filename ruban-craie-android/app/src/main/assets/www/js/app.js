@@ -35,7 +35,7 @@
     accueil: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-4 3.4-6 6.5-6s5.7 2 6.5 6"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c2 .8 3.2 2.8 3.5 6"/>',
     magazine: '<path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1z"/><path d="M21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z"/>', stock: '<rect x="3" y="9" width="18" height="11" rx="1"/><ellipse cx="7" cy="9" rx="3" ry="5"/><path d="M7 4h11a3 5 0 0 1 0 10"/>',
     reglages: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
-    sms: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>', oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', tissu: '<path d="M4 4h16v16H4z"/><path d="M4 10l6-6M4 16L16 4M8 20 20 8M14 20l6-6"/>', ciseaux: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.5 20 17M8.5 16.5 20 7"/>', pinceau: '<path d="M20 3c-4 2-9 7-11 10l2 2c3-2 8-7 10-11z"/><path d="M9 13c-2 0-4 1.5-4 4 0 1.5-1 2.5-2 3 3 .5 7-.5 8-4z"/>', agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', plus: '<path d="M12 5v14M5 12h14"/>', cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'}[n] || '');
+    sms: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>', oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', tissu: '<path d="M4 4h16v16H4z"/><path d="M4 10l6-6M4 16L16 4M8 20 20 8M14 20l6-6"/>', ciseaux: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.5 20 17M8.5 16.5 20 7"/>', pinceau: '<path d="M20 3c-4 2-9 7-11 10l2 2c3-2 8-7 10-11z"/><path d="M9 13c-2 0-4 1.5-4 4 0 1.5-1 2.5-2 3 3 .5 7-.5 8-4z"/>', agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', plus: '<path d="M12 5v14M5 12h14"/>', menu: '<path d="M3 7h18M3 12h18M3 17h18"/>', silh: '<circle cx="12" cy="4.5" r="2"/><path d="M6 9h12M12 9v6M12 15l-3 6M12 15l3 6"/>', cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'}[n] || '');
   const svgI = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${icone(n)}</svg>`;
 
   // ---------- sortie des PDF (pont Android ou téléchargement) ----------
@@ -97,16 +97,17 @@
   function shell(route, contenu) {
     const r0 = route.split('/')[0];
     const actif = k => r0 === k || (k === 'clients' && r0 === 'client') || (k === 'stock' && r0 === 'tissu') || (k === 'magazine' && r0 === 'modele');
-    const tab = ([k, n]) => k === '+' ? `<button class="tabplus" data-act="nouvelleCommande"><i>${svgI('plus')}</i><span>Commande</span></button>`
-      : `<a href="#/${k}" class="${actif(k) ? 'on' : ''}">${svgI(k)}<span>${n}</span></a>`;
-    const nav = [['accueil', 'Accueil'], ['agenda', 'Agenda'], ['clients', 'Clients'], ['+'], ['magazine', 'Modèles'], ['stock', 'Stock'], ['reglages', 'Réglages']].map(tab).join('');
+    const lien = (k, n) => `<a href="#/${k}" class="${actif(k) ? 'on' : ''}">${svgI(k)}<span>${n}</span></a>`;
+    const tiroir = !ui.pres ? `${ui.tiroir ? '<div class="voile" data-act="tiroir"></div>' : ''}<aside class="tiroir ${ui.tiroir ? 'open' : ''}" aria-label="Menu"><div class="trh"><a href="#/accueil"><img src="img/logo-triza-ligne.svg" alt="Triza"></a><button class="ibtn x" data-act="tiroir" aria-label="Fermer">✕</button></div>
+      <button class="btn p w trn" data-act="nouvelleCommande">${svgI('plus')} Nouvelle commande</button>
+      <nav>${lien('accueil', 'Accueil')}${lien('agenda', 'Agenda')}${lien('clients', 'Clients')}${lien('magazine', 'Modèles')}${lien('stock', 'Stock de tissus')}${lien('reglages', 'Réglages')}</nav>
+      <div class="trb"><button class="btn w" data-act="presentation">${svgI('oeil')} Montrer au client</button><button class="btn ghost w" data-act="${WEB ? 'deconnexion' : 'verrouiller'}">${svgI('cadenas')} ${WEB ? 'Se déconnecter' : 'Verrouiller'}</button></div></aside>` : '';
     return `<div class="app ${ui.pres ? 'pres' : ''}">
-      <div class="main"><header class="top"><a class="logo" href="#/accueil" aria-label="Accueil"><img src="img/logo-triza-ligne.svg" alt="Triza"></a><div class="sp"></div>
+      <div class="main"><header class="top">${ui.pres ? '' : `<button class="ibtn nu" data-act="tiroir" aria-label="Menu">${svgI('menu')}</button>`}<a class="logo" href="#/accueil" aria-label="Accueil"><img src="img/logo-triza-ligne.svg" alt="Triza"></a><div class="sp"></div>
         ${ui.pres ? `<span class="presTag">${svgI('oeil')}<span class="tl">Écran du client</span></span><button class="btn ghost" data-act="finPres">Reprendre</button>`
-          : `<button class="btn ghost" data-act="presentation" title="Cache les prix d'achat, le stock et les autres clients">${svgI('oeil')}<span class="tl">Montrer au client</span></button>
-             <button class="ibtn" data-act="${WEB ? 'deconnexion' : 'verrouiller'}" aria-label="${WEB ? 'Se déconnecter' : 'Verrouiller'}" title="${WEB ? 'Se déconnecter' : 'Verrouiller'}">${svgI('cadenas')}</button>`}
+          : `<button class="ibtn nu" data-act="presentation" aria-label="Montrer au client" title="Montrer au client : cache les prix d'achat, le stock et les autres clients">${svgI('oeil')}</button>`}
       </header><main id="vue">${contenu}</main></div>
-      ${ui.pres ? '' : `<nav class="tabbar" aria-label="Menu">${nav}</nav>`}</div>
+      ${tiroir}</div>
       ${ui.modal ? `<div class="modal" role="dialog" aria-modal="true"><div class="mbox">${ui.modal}</div></div>` : ''}
       <div id="toast" class="toast" role="status" ${ui.toast ? '' : 'hidden'}>${esc(ui.toast)}</div>`;
   }
@@ -124,7 +125,7 @@
         case 'accueil': html = vAccueil(); break;
         case 'clients': html = vClients(); break;
         case 'client': html = vClient(p[1]); break;
-        case 'mesures': html = vMesures(null, p[1]); break;
+        case 'mesures': html = '<div class="band">' + vMesures(null, p[1]) + '</div>'; break;
         case 'magazine': html = vMagazine(p[1]); break;
         case 'modele': html = vModele(p[1], p[2]); break;
         case 'cmd': html = vCommande(p[1], p[2]); break;
@@ -138,7 +139,7 @@
     document.body.innerHTML = shell(route, html);
     apresRendu(route);
   }
-  addEventListener('hashchange', () => { ui.modal = null; render(); scrollTo(0, 0); const v = $('vue'); if (v) v.scrollTop = 0; });
+  addEventListener('hashchange', () => { ui.modal = null; ui.tiroir = false; render(); scrollTo(0, 0); const v = $('vue'); if (v) v.scrollTop = 0; });
 
   // ---------- E1 Accueil ----------
   // Prochaine chose à faire pour une commande : libellé et lien.
@@ -367,12 +368,40 @@
     }
     return `<svg viewBox="0 0 80 80" aria-hidden="true"><path d="${d}" ${L}/></svg>`;
   }
+  // Profil corporel : taille, poids, âge -> mensurations estimées (le tailleur corrige ensuite au ruban).
+  const AJUST = {ventre: ['taille', [-4, 0, 7]], poitrine: ['poitrine', [-4, 0, 5]], fessier: ['bassin', [-3, 0, 4]]};
+  function estimer(mo) {
+    const H = +mo.taille || 175, W = +mo.poids || 75, A = +mo.age || 35, r = x => Math.round(x * 2) / 2;
+    const e = {cou: .18 * W + .06 * H + 12, carrureDos: .1 * W + .15 * H + 9, epaule: .06 * H + .03 * W + 2.5,
+      poitrine: .42 * W + .2 * H + .08 * A + 27, taille: .75 * W + .25 * A + 7 + .05 * H, bassin: .45 * W + .25 * H + 18,
+      brasLong: .365 * H - .5, brasTour: .3 * W + 6, poignet: .06 * W + .03 * H + 6, veste: .42 * H + 1, hauteurTaille: .245 * H,
+      cuisse: .45 * W + .07 * H + 8, pantalon: .6 * H - 2, entrejambe: .46 * H - 1, bas: 42 + (W - 75) * .05};
+    e.carrureDevant = e.carrureDos - 3;
+    for (const g of MORPHO) if (AJUST[g.k] && mo[g.k]) e[AJUST[g.k][0]] += AJUST[g.k][1][g.v.indexOf(mo[g.k])] || 0;
+    for (const k in e) e[k] = r(e[k]);
+    return e;
+  }
+  function appliquerEstimation(M) { // remplace seulement les valeurs vides ou déjà estimées
+    const e = estimer(M.morpho); M.est = M.est || [];
+    for (const m of C.mesuresPour(M.pcs)) if (!num(M.v[m.k]) || M.est.includes(m.k)) { M.v[m.k] = e[m.k]; if (!M.est.includes(m.k)) M.est.push(m.k); }
+  }
+  const corpsPoints = cls => `<svg class="pts ${cls || ''}" viewBox="20 0 160 410" aria-hidden="true"><defs><pattern id="ptn" width="4.2" height="4.2" patternUnits="userSpaceOnUse"><circle cx="2.1" cy="2.1" r="1.05" fill="#1b1b1d"/></pattern></defs><g class="body"><ellipse cx="100" cy="32" rx="17" ry="21"/><path d="M108,58C112.0,59.3 112.3,64.0 116,66C119.7,68.0 125.7,68.3 130,70C134.3,71.7 138.8,72.7 142,76C145.2,79.3 147.2,82.7 149,90C150.8,97.3 151.8,108.3 153,120C154.2,131.7 154.8,146.7 156,160C157.2,173.3 158.7,188.3 160,200C161.3,211.7 162.8,222.3 164,230C165.2,237.7 167.5,242.3 167,246C166.5,249.7 163.0,253.0 161,252C159.0,251.0 156.8,247.8 155,240C153.2,232.2 151.8,217.5 150,205C148.2,192.5 145.8,177.8 144,165C142.2,152.2 140.5,136.8 139,128C137.5,119.2 135.8,110.3 135,112C134.2,113.7 134.8,128.7 134,138C133.2,147.3 130.3,158.0 130,168C129.7,178.0 131.2,189.7 132,198C132.8,206.3 134.8,207.3 135,218C135.2,228.7 134.3,244.7 133,262C131.7,279.3 128.7,302.7 127,322C125.3,341.3 123.0,365.0 123,378C123.0,391.0 127.2,395.3 127,400C126.8,404.7 125.5,405.2 122,406C118.5,406.8 109.0,409.3 106,405C103.0,400.7 104.0,393.8 104,380C104.0,366.2 106.0,341.7 106,322C106.0,302.3 105.0,277.3 104,262C103.0,246.7 101.3,230.0 100,230C98.7,230.0 97.0,246.7 96,262C95.0,277.3 94.0,302.3 94,322C94.0,341.7 96.0,366.2 96,380C96.0,393.8 97.0,400.7 94,405C91.0,409.3 81.5,406.8 78,406C74.5,405.2 73.2,404.7 73,400C72.8,395.3 77.0,391.0 77,378C77.0,365.0 74.7,341.3 73,322C71.3,302.7 68.3,279.3 67,262C65.7,244.7 64.8,228.7 65,218C65.2,207.3 67.2,206.3 68,198C68.8,189.7 70.3,178.0 70,168C69.7,158.0 66.8,147.3 66,138C65.2,128.7 65.8,113.7 65,112C64.2,110.3 62.5,119.2 61,128C59.5,136.8 57.8,152.2 56,165C54.2,177.8 51.8,192.5 50,205C48.2,217.5 46.8,232.2 45,240C43.2,247.8 41.0,251.0 39,252C37.0,253.0 33.5,249.7 33,246C32.5,242.3 34.8,237.7 36,230C37.2,222.3 38.7,211.7 40,200C41.3,188.3 42.8,173.3 44,160C45.2,146.7 45.8,131.7 47,120C48.2,108.3 49.2,97.3 51,90C52.8,82.7 54.8,79.3 58,76C61.2,72.7 65.7,71.7 70,70C74.3,68.3 80.3,68.0 84,66C87.7,64.0 88.0,59.3 92,58C96.0,56.7 104.0,56.7 108,58Z"/></g></svg>`;
+  const CURS = [['taille', 'Taille', 140, 210, 175, 'cm'], ['poids', 'Poids', 40, 150, 75, 'kg'], ['age', 'Âge', 14, 90, 35, 'ans']];
   function vMorpho(M, cl) {
-    const mo = M.morpho;
-    return `<div class="morpho"><p class="kick">Ajustement parfait</p><h2>Silhouette de ${esc(cl.nom)}</h2><p class="tip">Choisissez ce qui ressemble le plus au client. Ces repères servent à ajuster le patron et l'essayage.</p>
-      <div class="form"><label>Taille <small>(cm)</small><input id="moT" inputmode="numeric" value="${esc(mo.taille || '')}" placeholder="178"></label><label>Poids <small>(kg)</small><input id="moP" inputmode="numeric" value="${esc(mo.poids || '')}" placeholder="80"></label></div>
-      ${MORPHO.map(g => `<h3>${g.n}</h3><div class="mochoix">${g.v.map((v, i) => `<button class="${(mo[g.k] || g.v[1]) === v ? 'on' : ''}" data-act="morpho" data-k="${g.k}" data-v="${esc(v)}" aria-pressed="${(mo[g.k] || g.v[1]) === v}">${morphoSvg(g.k, i)}<span>${esc(v)}</span></button>`).join('')}</div>`).join('')}
-      <div class="acts"><button class="btn p big" data-act="mesNav" data-v="1">Mesures ›</button></div></div>`;
+    const mo = M.morpho, prenom = esc(cl.nom.split(' ')[0]);
+    if (!M.estime) return `<div class="profil"><div class="pscene"><h2>Créons le profil corporel de ${prenom}</h2>${corpsPoints()}</div>
+      <div class="psheet"><p class="pq">D'abord, parlez-nous un peu du client :</p>
+      ${CURS.map(([k, n, a, b, d, u]) => `<label class="curs"><span>${n}</span><output id="o-${k}">${esc(mo[k] || d)} ${u}</output><input type="range" id="mo-${k}" min="${a}" max="${b}" step="1" value="${esc(mo[k] || d)}" data-u="${u}"></label>`).join('')}
+      <button class="btn p big w" data-act="profilEstime">Estimer les mensurations</button>
+      <button class="link" data-act="mesNav" data-v="1">Passer et mesurer directement au ruban</button></div></div>`;
+    const v = M.v, carte = (k, n) => { const x = num(v[k]); const [e, d] = x ? String(x).split('.') : ['—']; return `<button class="mcarte" data-act="mesAller" data-k="${k}"><span>${n}${x ? `<i class="${M.est.includes(k) ? 'es' : 'ru'}">${M.est.includes(k) ? 'estimée' : 'au ruban'}</i>` : ''}</span><b>${e}${d ? `<small>,${d}</small>` : ''}${x ? ' cm' : ''}</b></button>`; };
+    return `<div class="profil estime"><div class="pres2"><div><h2>Mensurations estimées de ${prenom}</h2>
+      <p class="tip">${esc([mo.taille && mo.taille + ' cm', mo.poids && mo.poids + ' kg', mo.age && mo.age + ' ans'].filter(Boolean).join(' · '))}. ${M.est.length < C.mesuresPour(M.pcs).length ? ' Les mesures déjà prises au ruban sont gardées.' : ''} Touchez une carte pour corriger.</p>
+      <div class="mcartes">${carte('brasLong', 'Longueur bras')}${carte('carrureDos', 'Carrure dos')}${carte('poitrine', 'Poitrine')}${carte('taille', 'Ventre')}${carte('bassin', 'Hanches')}<button class="mcarte plus" data-act="mesNav" data-v="1"><span>Voir plus</span><b>→</b></button></div></div>
+      ${corpsPoints('grand')}</div>
+      <h3 class="affine">Affiner la silhouette</h3>
+      ${MORPHO.map(g => `<h3>${g.n}</h3><div class="mochoix">${g.v.map((x, i) => `<button class="${(mo[g.k] || g.v[1]) === x ? 'on' : ''}" data-act="morpho" data-k="${g.k}" data-v="${esc(x)}" aria-pressed="${(mo[g.k] || g.v[1]) === x}">${morphoSvg(g.k, i)}<span>${esc(x)}</span></button>`).join('')}</div>`).join('')}
+      <div class="pbar"><button class="btn big" data-act="profilRetour">${svgI('silh')} Taille / Poids</button><button class="btn p big" data-act="mesNav" data-v="1">Mettre à jour les mensurations →</button></div></div>`;
   }
   const morphoTexte = mo => mo ? [mo.taille && mo.taille + ' cm', mo.poids && mo.poids + ' kg', ...MORPHO.map(g => mo[g.k] && mo[g.k] !== g.v[1] ? g.n.toLowerCase() + ' ' + mo[g.k].toLowerCase() : '')].filter(Boolean).join(' · ') : '';
 
@@ -380,14 +409,14 @@
   function initMes(cl, c) {
     const pcs = c ? C.TYPES.find(t => t.id === modele(c.modele)?.type)?.pc || ['v', 'g', 'p'] : ['v', 'g', 'p'];
     const ref = c && c.mesure ? S.get('mesures', c.mesure) : dernierePrise(cl.id);
-    ui.mes = {fraiche: true, cle: (c ? c.id : '') + '|' + cl.id, cl: cl.id, cmd: c ? c.id : null, pcs, v: {...(ref ? ref.v : {})}, morpho: {...(ref && ref.morpho || {})}, i: -1, depuis: ref ? ref.date : null, com: '', saisie: ''};
+    ui.mes = {fraiche: true, cle: (c ? c.id : '') + '|' + cl.id, cl: cl.id, cmd: c ? c.id : null, pcs, v: {...(ref ? ref.v : {})}, morpho: {...(ref && ref.morpho || {})}, i: -1, estime: !!(ref && ref.morpho && ref.morpho.taille), est: [], depuis: ref ? ref.date : null, com: '', saisie: ''};
   }
   function vMesures(c, clId) {
     const cl = client(c ? c.client : clId); if (!cl) return '<div class="empty">Client introuvable.</div>';
     if (!ui.mes || ui.mes.cle !== (c ? c.id : '') + '|' + cl.id) initMes(cl, c);
     const M = ui.mes, list = C.mesuresPour(M.pcs), n = list.length, fin = M.i >= n, x = list[Math.max(0, Math.min(M.i, n - 1))];
     const ctl = C.controles(M.v, M.pcs), ctlK = new Set(ctl.filter(e => !e.manque).map(e => e.k));
-    const side = `<ol class="mlist"><li><button data-act="mesI" data-v="-1" class="${M.i === -1 ? 'on' : ''} ${M.morpho.epaules ? 'ok' : ''}"><span>Silhouette</span><b>${M.morpho.taille ? esc(M.morpho.taille) : '—'}</b></button></li>${list.map((m, i) => `<li><button data-act="mesI" data-v="${i}" class="${i === M.i ? 'on' : ''} ${ctlK.has(m.k) ? 'bad' : num(M.v[m.k]) ? 'ok' : ''}"><span>${m.n}${m.opt ? ' <small>(facultatif)</small>' : ''}</span><b>${num(M.v[m.k]) ? f1(M.v[m.k]) : '—'}</b></button></li>`).join('')}
+    const side = `<ol class="mlist"><li><button data-act="mesI" data-v="-1" class="${M.i === -1 ? 'on' : ''} ${M.morpho.epaules ? 'ok' : ''}"><span>Profil</span><b>${M.morpho.taille ? esc(M.morpho.taille) : '—'}</b></button></li>${list.map((m, i) => `<li><button data-act="mesI" data-v="${i}" class="${i === M.i ? 'on' : ''} ${ctlK.has(m.k) ? 'bad' : num(M.v[m.k]) ? 'ok' : ''}"><span>${m.n}${m.opt ? ' <small>(facultatif)</small>' : ''}</span><b>${num(M.v[m.k]) ? f1(M.v[m.k]) : '—'}</b></button></li>`).join('')}
       <li><button data-act="mesI" data-v="${n}" class="${fin ? 'on' : ''}"><span>Récapitulatif</span><b>✓</b></button></li></ol>`;
     const entete = c ? '' : `<div class="hrow"><div><p class="kick">Prise de mesures</p><h1>${esc(cl.nom)}</h1></div><a class="btn ghost" href="#/client/${esc(cl.id)}">Fiche client</a></div>`;
     if (!cl.consentement) return entete + `<div class="card pad"><h2>Consentement du client</h2><p>Avant d'enregistrer des mesures, le client doit accepter qu'elles soient gardées ${OU}.</p><button class="btn p big" data-act="consent" data-id="${esc(cl.id)}" data-v="1">Le client accepte</button></div>`;
@@ -413,7 +442,7 @@
     }
     return entete + `<div class="mes">${side}${centre}</div>`;
   }
-  function morphoLire() { const t = $('moT'), p = $('moP'); if (!ui.mes || !t) return; ui.mes.morpho.taille = t.value.replace(/\D/g, '').slice(0, 3); ui.mes.morpho.poids = p.value.replace(/\D/g, '').slice(0, 3); }
+  function morphoLire() { if (!ui.mes) return; for (const [k] of CURS) { const x = $('mo-' + k); if (x) ui.mes.morpho[k] = x.value; } }
   function mesValide() { // enregistre la saisie en cours dans ui.mes.v
     const M = ui.mes; if (!M || M.saisie === '') return;
     const list = C.mesuresPour(M.pcs), x = list[M.i]; if (!x) return;
@@ -679,6 +708,7 @@
     document.querySelectorAll('[data-ais]').forEach(i => i.onchange = () => { const c = S.get('commandes', p[1]); const v = String(i.value).trim().replace(',', '.'); S.maj('commandes', c.id, {aisances: {...(c.aisances || {}), [i.dataset.ais]: v === '' ? undefined : +v || 0}}); });
     document.querySelectorAll('details[data-act-toggle]').forEach(d => d.ontoggle = () => { ui[d.dataset.actToggle] = d.open; });
     const mq = $('mq'); if (mq) mq.oninput = () => { const v = mq.value.toLowerCase().trim(); document.querySelectorAll('[data-q]').forEach(b => b.hidden = !!v && !b.dataset.q.includes(v)); };
+    document.querySelectorAll('.curs input').forEach(r => r.oninput = () => { $('o-' + r.id.slice(3)).textContent = r.value + ' ' + r.dataset.u; });
     const com = $('mescom'); if (com) com.oninput = () => ui.mes.com = com.value;
     document.querySelectorAll('[data-pat]').forEach(i => i.onchange = () => { const k = i.dataset.pat; ui.pat[k] = k === 'sortie' ? i.value : num(i.value) || (k === 'pinces' || k === 'revers' ? 0 : ui.pat[k]); render(); });
     const imp = $('imp'); if (imp) imp.onchange = async () => { const f = imp.files[0]; if (!f) return; if (!confirm('Remplacer toutes les données de la tablette par cette sauvegarde ?')) return;
@@ -724,8 +754,9 @@
   const ACT = {
     pin: e => pinTouche(e.dataset.v),
     pinAnnule: () => { ui.apres = null; ui.verrou = false; ui.pin = ''; if (!PRES_OK.test(location.hash.slice(2))) history.back(); render(); },
+    tiroir: () => { ui.tiroir = !ui.tiroir; render(); },
     verrouiller: () => { ui.verrou = true; ui.pres = false; render(); },
-    presentation: () => { ui.pres = true; ui.f = {type: '', occ: '', coupe: ''}; ui.mag = 0; ui.plusMag = false; const h = location.hash.slice(2); if (!PRES_OK.test(h)) go('magazine'); else render(); },
+    presentation: () => { ui.tiroir = false; ui.pres = true; ui.f = {type: '', occ: '', coupe: ''}; ui.mag = 0; ui.plusMag = false; const h = location.hash.slice(2); if (!PRES_OK.test(h)) go('magazine'); else render(); },
     finPres: () => { const h = location.hash.slice(2); demanderPin(() => { const m = h.match(/^cmd\/([^/]+)/) || h.match(/^(?:magazine|modele\/[^/]+)\/([^/]+)/); if (m && S.get('commandes', m[1])) location.hash = '#/cmd/' + m[1]; }); },
     fermer: () => { ui.modal = null; render(); },
     nouveauClient: () => modalClient(id => go('client/' + id)),
@@ -749,7 +780,7 @@
     pourNouveau: e => { const nom = $('ncNom').value.trim(); if (!nom) { $('ncNom').focus(); toast('Indiquez le nom du client.'); return; }
       const cl = S.ajout('clients', {nom, tel: $('ncTel').value.trim(), email: '', morpho: '', notes: '', consentement: $('ncOk').checked ? new Date().toISOString() : null});
       ui.modal = null; const mid = e.dataset.m, id = nouvelleCommande(cl.id, mid); go(mid ? 'modele/' + mid + '/' + id : 'magazine/' + id); },
-    nouvelleCommande: () => modalChoixClient(''),
+    nouvelleCommande: () => { ui.tiroir = false; modalChoixClient(''); },
     homeF: e => { ui.homeF = e.dataset.v; render(); },
     cfgTab: e => { ui.cfgTab = e.dataset.v; render(); const p = document.querySelector('.cfgp'); if (p) p.scrollTop = 0; },
     cfgOpt: e => { const m = modele(e.dataset.m), c = e.dataset.cmd && S.get('commandes', e.dataset.cmd);
@@ -781,7 +812,10 @@
     plusTis: () => { ui.plusTis = !(ui.plusTis || ui.tf.col || ui.tf.prix); if (!ui.plusTis) { ui.tf.col = ''; ui.tf.prix = ''; } render(); },
     psortie: e => { ui.pat.sortie = e.dataset.v; render(); },
     option: e => { const c = S.get('commandes', e.dataset.cmd); if (!c) return; if (c.modele !== e.dataset.m) S.maj('commandes', c.id, {modele: e.dataset.m, options: defautsOptions(modele(e.dataset.m))}); S.maj('commandes', c.id, {options: {...c.options, [e.dataset.k]: e.dataset.v}}); render(); },
-    morpho: e => { morphoLire(); ui.mes.morpho[e.dataset.k] = e.dataset.v; render(); },
+    morpho: e => { morphoLire(); ui.mes.morpho[e.dataset.k] = e.dataset.v; if (ui.mes.est && ui.mes.est.length) appliquerEstimation(ui.mes); render(); },
+    profilEstime: () => { morphoLire(); appliquerEstimation(ui.mes); ui.mes.estime = true; render(); window.scrollTo(0, 0); },
+    profilRetour: () => { ui.mes.estime = false; render(); },
+    mesAller: e => { const i = C.mesuresPour(ui.mes.pcs).findIndex(m => m.k === e.dataset.k); if (i >= 0) { ui.mes.i = i; ui.mes.fraiche = true; render(); } },
     mesI: e => { morphoLire(); mesValide(); ui.mes.i = +e.dataset.v; ui.mes.fraiche = true; render(); },
     mesNav: e => { morphoLire(); mesValide(); const n = C.mesuresPour(ui.mes.pcs).length; ui.mes.i = Math.max(-1, Math.min(n, ui.mes.i + +e.dataset.v)); ui.mes.fraiche = true; render(); },
     mesK: e => mesTouche(e.dataset.v),
