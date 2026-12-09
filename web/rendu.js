@@ -1,4 +1,4 @@
-// Triza — photo réaliste du costume configuré, générée par OpenAI (gpt-image-1).
+// Triza — photo réaliste du costume configuré, générée par IA (OpenAI, Google Gemini ou Cloudflare).
 // La photo du tissu sert d'image de référence ; les options deviennent une description précise.
 // Chaque image est gardée en base : une même configuration n'est jamais payée deux fois.
 'use strict';
@@ -84,48 +84,81 @@ module.exports = function installer({route, q, envoyer, erreur, json, WWW}) {
     return null;
   }
 
+  // ---------- les services de génération ----------
+  // OpenAI (payant), Google Gemini (clé gratuite sur aistudio.google.com), Cloudflare Workers AI (compte gratuit).
+  // Le premier dont la clé est présente est utilisé ; RENDU_SERVICE=openai|gemini|cloudflare pour forcer.
+  const SERVICES = {
+    openai: {nom: 'OpenAI', pret: () => !!process.env.OPENAI_API_KEY, ref: true, version: () => MODELE + '/' + QUALITE,
+      async generer(prompt, ref) {
+        const cle = process.env.OPENAI_API_KEY; let r;
+        if (ref) {
+          const fd = new FormData();
+          fd.append('model', MODELE); fd.append('prompt', prompt); fd.append('size', '1024x1536'); fd.append('quality', QUALITE); fd.append('n', '1'); fd.append('output_format', 'jpeg'); fd.append('output_compression', '85');
+          fd.append('image[]', new Blob([ref.data], {type: ref.mime}), 'tissu.' + (ref.mime === 'image/png' ? 'png' : ref.mime === 'image/webp' ? 'webp' : 'jpg'));
+          r = await fetch('https://api.openai.com/v1/images/edits', {method: 'POST', headers: {Authorization: 'Bearer ' + cle}, body: fd});
+        } else r = await fetch('https://api.openai.com/v1/images/generations', {method: 'POST', headers: {Authorization: 'Bearer ' + cle, 'Content-Type': 'application/json'},
+          body: JSON.stringify({model: MODELE, prompt, size: '1024x1536', quality: QUALITE, n: 1, output_format: 'jpeg', output_compression: 85})});
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw Object.assign(new Error((j.error && j.error.message) || ('OpenAI ' + r.status)), {statut: r.status});
+        const b64 = j.data && j.data[0] && j.data[0].b64_json; if (!b64) throw new Error('Réponse OpenAI sans image.');
+        return {data: Buffer.from(b64, 'base64'), mime: 'image/jpeg'};
+      }},
+    gemini: {nom: 'Google Gemini', pret: () => !!process.env.GEMINI_API_KEY, ref: true, version: () => process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image',
+      async generer(prompt, ref) {
+        const modele = process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image';
+        const parts = [{text: prompt + ' Portrait orientation, 2:3.'}];
+        if (ref) parts.push({inline_data: {mime_type: ref.mime, data: ref.data.toString('base64')}});
+        const corps = c => JSON.stringify({contents: [{role: 'user', parts}], generationConfig: c});
+        const appel = c => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modele)}:generateContent`,
+          {method: 'POST', headers: {'x-goog-api-key': process.env.GEMINI_API_KEY, 'Content-Type': 'application/json'}, body: corps(c)});
+        let r = await appel({responseModalities: ['IMAGE'], imageConfig: {aspectRatio: '2:3'}});
+        if (r.status === 400) r = await appel({responseModalities: ['TEXT', 'IMAGE']}); // anciens modèles : sans format d'image
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw Object.assign(new Error((j.error && j.error.message) || ('Gemini ' + r.status)), {statut: r.status});
+        const p = ((((j.candidates || [])[0] || {}).content || {}).parts || []).find(x => x.inlineData || x.inline_data);
+        if (!p) throw Object.assign(new Error('Gemini n\'a pas rendu d\'image' + (j.promptFeedback && j.promptFeedback.blockReason ? ' (' + j.promptFeedback.blockReason + ')' : '') + '.'), {statut: 400});
+        const d = p.inlineData || p.inline_data;
+        return {data: Buffer.from(d.data, 'base64'), mime: d.mimeType || d.mime_type || 'image/png'};
+      }},
+    cloudflare: {nom: 'Cloudflare', pret: () => !!(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID), ref: false, version: () => 'flux-1-schnell',
+      async generer(prompt) {
+        const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID)}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+          {method: 'POST', headers: {Authorization: 'Bearer ' + process.env.CLOUDFLARE_API_TOKEN, 'Content-Type': 'application/json'}, body: JSON.stringify({prompt: prompt.slice(0, 2000), steps: 8})});
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.result || !j.result.image) throw Object.assign(new Error(((j.errors || [])[0] || {}).message || ('Cloudflare ' + r.status)), {statut: r.status === 200 ? 400 : r.status});
+        return {data: Buffer.from(j.result.image, 'base64'), mime: 'image/jpeg'};
+      }}
+  };
+  const service = () => { const f = String(process.env.RENDU_SERVICE || '').toLowerCase(); return SERVICES[f] && SERVICES[f].pret() ? SERVICES[f] : Object.values(SERVICES).find(x => x.pret()); };
+
   // Une seule génération à la fois pour une même configuration
   const enCours = new Map();
 
   route('POST', /^\/api\/rendu$/, async (req, res, u) => {
-    const cle = process.env.OPENAI_API_KEY;
-    if (!cle) return erreur(res, 503, 'La photo réaliste n\'est pas encore activée sur ce serveur (clé OpenAI manquante).');
+    const sv = service();
+    if (!sv) return erreur(res, 503, 'La photo réaliste n\'est pas encore activée sur ce serveur (aucune clé de service d\'images).');
     const {modele = {}, options = {}, tissu = null, dos = false} = await json(req, 50e3);
-    const prompt = description(modele, options, tissu, !!dos);
-    const ref = await photoTissu(u.atelier_id, tissu && tissu.photo);
-    const hash = crypto.createHash('sha256').update(JSON.stringify([MODELE, QUALITE, prompt, ref ? crypto.createHash('sha1').update(ref.data).digest('hex') : ''])).digest('hex');
+    const prompt = description(modele, options, sv.ref ? tissu : (tissu && {...tissu, photo: null}), !!dos);
+    const ref = sv.ref ? await photoTissu(u.atelier_id, tissu && tissu.photo) : null;
+    const hash = crypto.createHash('sha256').update(JSON.stringify([sv.nom, sv.version(), prompt, ref ? crypto.createHash('sha1').update(ref.data).digest('hex') : ''])).digest('hex');
     const deja = await q('select mime, data from faty_rendus where hash = $1', [hash]);
     if (deja.rowCount) return envoyer(res, 200, {image: `data:${deja.rows[0].mime};base64,${deja.rows[0].data.toString('base64')}`, cache: true});
     const n = await q(`select count(*)::int as n from faty_rendus where atelier_id = $1 and cree > now() - interval '1 day'`, [u.atelier_id]);
     if (n.rows[0].n >= QUOTA) return erreur(res, 429, `Limite de ${QUOTA} nouvelles photos par jour atteinte. Les photos déjà faites restent disponibles.`);
 
     if (!enCours.has(hash)) enCours.set(hash, (async () => {
-      let r;
-      if (ref) {
-        const fd = new FormData();
-        fd.append('model', MODELE); fd.append('prompt', prompt); fd.append('size', '1024x1536'); fd.append('quality', QUALITE); fd.append('n', '1'); fd.append('output_format', 'jpeg'); fd.append('output_compression', '85');
-        fd.append('image[]', new Blob([ref.data], {type: ref.mime}), 'tissu.' + (ref.mime === 'image/png' ? 'png' : ref.mime === 'image/webp' ? 'webp' : 'jpg'));
-        r = await fetch('https://api.openai.com/v1/images/edits', {method: 'POST', headers: {Authorization: 'Bearer ' + cle}, body: fd});
-      } else {
-        r = await fetch('https://api.openai.com/v1/images/generations', {method: 'POST', headers: {Authorization: 'Bearer ' + cle, 'Content-Type': 'application/json'},
-          body: JSON.stringify({model: MODELE, prompt, size: '1024x1536', quality: QUALITE, n: 1, output_format: 'jpeg', output_compression: 85})});
-      }
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { const e = new Error((j.error && j.error.message) || ('OpenAI ' + r.status)); e.statut = r.status; throw e; }
-      const b64 = j.data && j.data[0] && j.data[0].b64_json;
-      if (!b64) throw new Error('Réponse OpenAI sans image.');
-      const data = Buffer.from(b64, 'base64');
-      await q('insert into faty_rendus (hash, atelier_id, mime, data) values ($1, $2, $3, $4) on conflict do nothing', [hash, u.atelier_id, 'image/jpeg', data]);
-      return data;
+      const img = await sv.generer(prompt, ref);
+      await q('insert into faty_rendus (hash, atelier_id, mime, data) values ($1, $2, $3, $4) on conflict do nothing', [hash, u.atelier_id, img.mime, img.data]);
+      return img;
     })().finally(() => setTimeout(() => enCours.delete(hash), 1000)));
     try {
-      const data = await enCours.get(hash);
-      envoyer(res, 200, {image: 'data:image/jpeg;base64,' + data.toString('base64')});
+      const img = await enCours.get(hash);
+      envoyer(res, 200, {image: `data:${img.mime};base64,` + img.data.toString('base64')});
     } catch (e) {
-      console.error('Rendu OpenAI :', e.statut || '', e.message);
-      const msg = e.statut === 401 ? 'La clé OpenAI est refusée : vérifiez-la dans les réglages du serveur.'
-        : e.statut === 429 ? 'Le service OpenAI est saturé ou le crédit est épuisé. Réessayez plus tard.'
-        : e.statut === 400 ? 'OpenAI a refusé cette demande : ' + e.message : 'La photo n\'a pas pu être générée. Réessayez.';
+      console.error('Rendu', sv.nom, ':', e.statut || '', e.message);
+      const msg = e.statut === 401 || e.statut === 403 ? `La clé ${sv.nom} est refusée : vérifiez-la dans les réglages du serveur.`
+        : e.statut === 429 ? `Le quota de ${sv.nom} est atteint (limite gratuite ou crédit épuisé). Réessayez plus tard.`
+        : e.statut === 400 ? `${sv.nom} a refusé cette demande : ` + e.message : 'La photo n\'a pas pu être générée. Réessayez.';
       erreur(res, 502, msg);
     }
   }, {atelier: true});
