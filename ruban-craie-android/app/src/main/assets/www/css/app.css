@@ -629,3 +629,5 @@ input,select,textarea{border-radius:8px;min-height:44px;font-size:15px}
   .band:has(> .mes) .pscene{padding-top:16px}.band:has(> .mes) .pscene .pts{height:clamp(120px,24dvh,340px)}
   .band:has(> .mes) .pscene h2{margin-bottom:8px}.band:has(> .mes) .psheet{padding-block:14px}
 }
+.cfgo .vg img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain}
+.cfgo .vg{opacity:1}

@@ -308,7 +308,13 @@
   const VUE_DOS = ['fentes', 'gdos', 'coudieres', 'parriere'];
   const CROQUIS = {couleur: 'Blanc', motif: 'uni'}; // tissu blanc : les vignettes ressemblent à des croquis
   const CADRE = {v: '67 -6 166 250', g: '85 30 130 190', p: '70 196 160 250'}; // vignette recadrée sur la pièce concernée
-  const vignette = (m, opts, pc, dos) => window.Dessin ? window.Dessin.svg(m, opts, CROQUIS, {dos, vignette: true}).replace(/ filter="url\(#[^)]*\)"/g, '').replace(/viewBox="[^"]*"/, v => dos ? `viewBox="${pc === 'g' ? '85 20 130 240' : '72 120 156 180'}"` : CADRE[pc] ? `viewBox="${CADRE[pc]}"` : v) : '';
+  // vignettes en images (data:) : rendu fiable et léger sur les tablettes Android, même nombreuses dans une liste qui défile
+  const VIGS = new Map();
+  const vignette = (m, opts, pc, dos) => { if (!window.Dessin) return '';
+    const k = JSON.stringify([m.id, m.type, opts, pc, !!dos]); if (VIGS.has(k)) return VIGS.get(k);
+    const svg = window.Dessin.svg(m, opts, CROQUIS, {dos, vignette: true}).replace(/ filter="url\(#[^)]*\)"/g, '').replace(/viewBox="[^"]*"/, v => dos ? `viewBox="${pc === 'g' ? '85 20 130 240' : '72 120 156 180'}"` : CADRE[pc] ? `viewBox="${CADRE[pc]}"` : v);
+    const h = `<img alt="" decoding="async" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}">`;
+    if (VIGS.size > 400) VIGS.clear(); VIGS.set(k, h); return h; };
   // ---------- photo réaliste par IA (version en ligne uniquement : le serveur garde la clé et met les images en cache) ----------
   const PHOTOS = {};
   const iaDispo = () => !!window.FATY_WEB;
