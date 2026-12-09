@@ -547,3 +547,20 @@ input,select,textarea{border-radius:8px;min-height:44px;font-size:15px}
 @media (max-width:1200px){.home .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:600px){.home .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.hacts{width:100%}.hacts .btn{flex:1}.hacts .hero1{width:100%}.pipe div{grid-template-columns:76px minmax(0,1fr) 22px}.panel{padding:14px}}
 @media (min-width:901px){.hacts .hero1{display:none}}
+/* passage de tablette, conditions de commande, prix */
+.rendre{display:grid;justify-items:center;text-align:center;gap:10px;padding:10px 6px}.rendre .rlogo{width:160px;margin-bottom:6px}.rendre h2{font-size:24px!important;margin:0}.rendre p{color:var(--mute);max-width:420px;margin:0 0 10px}
+.conds{margin:4px 0 18px}
+.cond{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:8px}
+.cond li{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.cond li svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--bx);stroke-width:1.7;margin-top:2px}
+.cond li span{display:grid;gap:2px}.cond li b{font-weight:600;font-size:15px}.cond li small{color:var(--mute);font-size:13px}
+.cond li.ko{border-color:#e7b4bc;background:#fdf4f5}.cond li.ko small{color:var(--ko);font-weight:500}
+.condf{grid-template-columns:repeat(2,minmax(0,1fr))}.condf label{font-size:13px}
+.magprix{font:600 22px Inter,sans-serif;margin:14px 0 4px;letter-spacing:-.02em}.magprix small{font:500 12px Inter,sans-serif;color:var(--mute);letter-spacing:.06em;text-transform:uppercase;margin-right:6px}.magprix span{font:400 14px Inter,sans-serif;color:var(--mute);margin-left:8px;letter-spacing:0}
+.cfgdel{color:var(--mute);font-size:13px;margin:-2px 0 10px}
+.cfgbadge{display:none}
+@media (max-width:700px){
+  .cfgv{position:sticky;top:60px;z-index:3;height:38vh!important;border-bottom:1px solid var(--line)}
+  .cfgbadge{display:block;position:absolute;right:10px;bottom:10px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:600 15px Inter,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+  .condf{grid-template-columns:minmax(0,1fr)}
+}

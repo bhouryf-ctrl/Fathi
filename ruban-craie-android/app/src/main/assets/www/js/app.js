@@ -88,6 +88,10 @@
     }
     render();
   }
+  function rendreTablette(titre, txt, apres) {
+    ui.apresRendre = apres;
+    ui.modal = `<div class="rendre"><img src="img/logo-triza.svg" alt="" class="rlogo"><h2>${titre}</h2><p>${txt}</p><button class="btn p big w" data-act="rendreOk">Rendre la tablette au tailleur</button><button class="btn ghost w" data-act="fermer">Continuer à regarder</button></div>`; render();
+  }
   function demanderPin(apres) { ui.apres = apres; ui.verrou = true; ui.pin = ''; render(); }
   let inactif = null;
   const reveil = () => { clearTimeout(inactif); inactif = setTimeout(() => { if (!WEB && !ui.verrou && D.atelier.pin) { ui.verrou = true; ui.pres = false; render(); } }, 10 * 60e3); };
@@ -284,6 +288,7 @@
       ${m ? `<article class="page" id="page">${dessin(m, cmd && cmd.modele === m.id ? cmd.options : null, cmd && tissu(cmd.tissu))}
         <div class="txt"><p class="kick">${esc(C.TYPES.find(t => t.id === m.type)?.n || '')} · ${esc(m.coupe)}</p><h1>${esc(m.nom)}</h1><p class="lead">${esc(m.description)}</p>
         <p class="occ">${(m.occasions || []).map(o => `<span>${esc(o)}</span>`).join('')}</p>
+        ${(() => { const px = prixDepuis(m, null, cmd); return px ? `<p class="magprix"><small>À partir de</small> ${money(px)}<span>· prêt en ${D.atelier.delai || 4} semaines environ</span></p>` : ''; })()}
         <div class="acts"><a class="btn big" href="#/modele/${esc(m.id)}${cmd ? '/' + esc(cmd.id) : ''}">Détails</a><button class="btn p big" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="${esc(cmdId || '')}"><b>Choisir ›</b></button></div>
         ${cl && !ui.pres ? `<p class="small">Pour ${esc(cl.nom)} · ${esc(cmd.id)}</p>` : ''}</div>
         <button class="pg prev" data-act="mag" data-v="-1" aria-label="Page précédente" ${ui.mag ? '' : 'disabled'}>‹</button><button class="pg next" data-act="mag" data-v="1" aria-label="Page suivante" ${ui.mag < list.length - 1 ? '' : 'disabled'}>›</button></article>
@@ -299,11 +304,10 @@
     ui.cfg = ui.cfg || {}; const e = ui.cfg[m.id] = ui.cfg[m.id] || {opts: {...defautsOptions(m)}, tissu: null};
     return {opts: e.opts, tissu: tissu(e.tissu)};
   }
-  function prixDepuis(m, t) {
-    const type = C.TYPES.find(x => x.id === m.type), pcs = type ? type.pc : [];
-    t = t || (m.conseilles || []).map(tissu).find(Boolean); if (!t) return null;
-    const metres = pcs.reduce((a, pc) => a + C.estimation(pc, {}, t.laize || 150), 0);
-    return K.prix(metres, t, m).client;
+  // Même calcul que le récapitulatif (métrage selon les mesures connues) ; sans tissu : le moins cher des tissus proposés.
+  function prixDepuis(m, t, cmd) {
+    if (!t) { const ps = D.tissus.map(x => prixDepuis(m, x, cmd)).filter(Boolean); return ps.length ? Math.min(...ps) : null; }
+    try { const c = {...(cmd || {}), modele: m.id, tissu: t.id, options: (cmd && cmd.options) || {}}; return K.prix(K.metrage(K.contexte(c), t).metres, t, m).client; } catch (e) { return null; }
   }
   function vModele(id, cmdId) {
     const m = modele(id); if (!m) return '<div class="band"><div class="empty">Modèle introuvable.</div></div>';
@@ -319,16 +323,16 @@
     } else panneau = groupes.length ? groupes.map(o => `<h3>${esc(o.n)}</h3><div class="cfgo">${o.v.map(v => { const sel = (opts[o.k] || o.v[0]) === v;
         return `<button class="${sel ? 'on' : ''}" data-act="cfgOpt" data-m="${esc(m.id)}" data-cmd="${esc(cmdId || '')}" data-k="${o.k}" data-v="${esc(v)}" aria-pressed="${sel}"><span class="vg">${vignette(m, {...opts, [o.k]: v}, o.pc)}</span><span>${esc(v)}</span></button>`; }).join('')}</div>`).join('')
       : '<div class="empty">Pas d\'option ici pour ce modèle.</div>';
-    const prix = t ? null : prixDepuis(m, null), pr = t ? prixDepuis(m, t) : prix;
+    const pr = prixDepuis(m, t, cmd);
     const suivant = cmd ? `<button class="btn p big cfgnext" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="${esc(cmdId)}">Suivant ›</button>`
       : `<button class="btn p big cfgnext" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="">Choisir ›</button>`;
     return `<div class="cfg">
       <aside class="cfgp">${panneau}</aside>
       <nav class="cfgt" aria-label="Personnaliser">${[['tissu', 'Tissu', 'tissu'], ['style', 'Style', 'ciseaux'], ['extras', 'Extras', 'pinceau']].map(([k, n, ic]) => `<button class="${tab === k ? 'on' : ''}" data-act="cfgTab" data-v="${k}">${svgI(ic)}<span>${n}</span></button>`).join('')}</nav>
-      <div class="cfgv">${dessin(m, opts, t, 'cfgd')}
+      <div class="cfgv">${dessin(m, opts, t, 'cfgd')}${pr ? `<span class="cfgbadge">${t ? '' : 'dès '}${money(pr)}</span>` : ''}
         <a class="cfgback" href="#/magazine${cmd ? '/' + esc(cmd.id) : ''}" aria-label="Retour au magazine">‹</a></div>
       <div class="cfgi"><p class="kick">${esc(type?.n || '')} · ${esc(m.coupe)}</p><h1>${esc(m.nom)}</h1>
-        ${pr ? `<p class="cfgprix"><small>${t ? 'Prix indicatif' : 'À partir de'}</small>${money(pr)}</p>` : ''}
+        ${pr ? `<p class="cfgprix"><small>${t ? 'Prix indicatif' : 'À partir de'}</small>${money(pr)}</p><p class="cfgdel">Prêt en ${D.atelier.delai || 4} semaines environ · ${D.atelier.essayages ?? 2} essayages</p>` : ''}
         ${suivant}
         <p class="cfgdesc">${esc(m.description)}</p>
         ${t ? `<p class="cfgsel"><span class="sw sm" style="${swatch(t)}"></span>${esc(t.nom)}</p>` : `<button class="link" data-act="cfgTab" data-v="tissu">Choisir le tissu</button>`}
@@ -509,6 +513,16 @@
       ${barre(ui.pres ? '' : `#/cmd/${esc(c.id)}/mesures`, sel ? `<a class="btn p big" href="#/cmd/${esc(c.id)}/recap">Continuer avec ce tissu ›</a>` : '<button class="btn p big" disabled>Choisissez un tissu</button>')}`;
   }
   // ---------- E7 Récapitulatif ----------
+  function conditions(c, prix, valide) {
+    const sem = D.atelier.delai || 4, liv = c.livraison || ajoutJours(aujourdhui(), 7 * sem), ac = c.acompte ?? Math.round(prix * (D.atelier.acompteTaux ?? 30) / 100), ess = D.atelier.essayages ?? 2;
+    const tard = c.evenement && liv > c.evenement;
+    const champ = (k, n, type, v, extra = '') => `<label>${n}<input type="${type}" data-cf="${k}" data-id="${esc(c.id)}" value="${esc(v ?? '')}" ${extra}></label>`;
+    return `<div class="conds"><ul class="cond">
+        <li>${svgI('agenda')}<span><b>Livraison ${valide || c.livraison ? 'prévue le ' + esc(jourLong(liv).toLowerCase()) : `en ${sem} semaines environ`}</b><small>${ess} essayage${ess > 1 ? 's' : ''} : après la coupe, puis avant la finition</small></span></li>
+        <li>${svgI('stock')}<span><b>Acompte ${money(ac)} à la commande</b><small>Solde ${money(Math.max(0, prix - ac))} à la livraison</small></span></li>
+        ${c.evenement ? `<li class="${tard ? 'ko' : ''}">${svgI('oeil')}<span><b>Événement le ${esc(jourLong(c.evenement).toLowerCase())}</b><small>${tard ? 'Attention : la livraison prévue est après l’événement.' : 'Le costume sera prêt à temps.'}</small></span></li>` : ''}</ul>
+      <div class="form condf">${champ('evenement', 'Date de l’événement (mariage…)', 'date', c.evenement)}${ui.pres ? '' : champ('livraison', 'Date de livraison', 'date', liv) + champ('prixConvenu', 'Prix convenu (€)', 'number', c.prixConvenu || prix, 'inputmode="decimal" min="0"') + champ('acompte', 'Acompte versé (€)', 'number', ac, 'inputmode="decimal" min="0"')}</div></div>`;
+  }
   function vRecap(c) {
     const ctx = K.contexte(c), m = ctx.modele, t = tissu(c.tissu);
     if (!t) return '<div class="empty">Choisissez d\'abord un tissu.</div>';
@@ -516,7 +530,8 @@
     const opts = C.optionsPour(ctx.pcs);
     return `<div class="recap">${dessin(m, c.options, t)}<div>
       <h2>${esc(m.nom)}</h2>
-      <div class="prix"><span>Prix indicatif</span><b>${money(pr.client)}</b><small>${D.atelier.prixClient === 'tissu' ? 'tissu seul' : `tissu ${money(pr.tissu)} + façon ${money(pr.facon)}`}</small></div>
+      <div class="prix"><span>${c.prixConvenu ? 'Prix convenu' : 'Prix'}</span><b>${money(c.prixConvenu || pr.client)}</b><small>${D.atelier.prixClient === 'tissu' ? 'tissu seul' : `tissu ${money(pr.tissu)} + façon ${money(pr.facon)}`}${c.prixConvenu && c.prixConvenu !== pr.client ? ` · calculé ${money(pr.client)}` : ''}</small></div>
+      ${conditions(c, c.prixConvenu || pr.client, valide)}
       <dl class="dl">${opts.map(o => `<dt>${o.n}</dt><dd>${esc(c.options[o.k] || o.v[0])}</dd>`).join('')}
       <dt>Tissu</dt><dd><span class="sw sm" style="${swatch(t)}"></span> ${esc(t.nom)}</dd>
       ${ui.pres ? '' : `<dt>Métrage</dt><dd>${f1(c.metrageRetenu || b.metres)} m ${valide ? `<a class="link" href="#/cmd/${esc(c.id)}/metrage">plan de coupe et correction</a>` : ''}</dd>`}</dl>
@@ -726,6 +741,7 @@
     document.querySelectorAll('details[data-act-toggle]').forEach(d => d.ontoggle = () => { ui[d.dataset.actToggle] = d.open; });
     const mq = $('mq'); if (mq) mq.oninput = () => { const v = mq.value.toLowerCase().trim(); document.querySelectorAll('[data-q]').forEach(b => b.hidden = !!v && !b.dataset.q.includes(v)); };
     document.querySelectorAll('.curs input').forEach(r => r.oninput = () => { $('o-' + r.id.slice(3)).textContent = r.value + ' ' + r.dataset.u; });
+    document.querySelectorAll('[data-cf]').forEach(i => i.onchange = () => { const v = i.type === 'number' ? (num(i.value) || null) : (i.value || null); S.maj('commandes', i.dataset.id, {[i.dataset.cf]: v}); render(); });
     const com = $('mescom'); if (com) com.oninput = () => ui.mes.com = com.value;
     document.querySelectorAll('[data-pat]').forEach(i => i.onchange = () => { const k = i.dataset.pat; ui.pat[k] = k === 'sortie' ? i.value : num(i.value) || (k === 'pinces' || k === 'revers' ? 0 : ui.pat[k]); render(); });
     const imp = $('imp'); if (imp) imp.onchange = async () => { const f = imp.files[0]; if (!f) return; if (!confirm('Remplacer toutes les données de la tablette par cette sauvegarde ?')) return;
@@ -770,6 +786,7 @@
   // ---------- actions ----------
   const ACT = {
     pin: e => pinTouche(e.dataset.v),
+    rendreOk: () => { const f = ui.apresRendre; ui.apresRendre = null; ui.modal = null; demanderPin(f || (() => { })); },
     pinAnnule: () => { ui.apres = null; ui.verrou = false; ui.pin = ''; if (!PRES_OK.test(location.hash.slice(2))) history.back(); render(); },
     tiroir: () => { ui.tiroir = !ui.tiroir; render(); },
     verrouiller: () => { ui.verrou = true; ui.pres = false; render(); },
@@ -788,7 +805,7 @@
     filtre: e => { ui.f[e.dataset.k] = e.dataset.v; ui.mag = 0; render(); },
     mag: e => feuilleter(+e.dataset.v),
     choisirModele: e => { const mid = e.dataset.id, cid = e.dataset.cmd;
-      if (!cid) { if (ui.pres) { demanderPin(() => modalChoixClient(mid)); return; } modalChoixClient(mid); return; }
+      if (!cid) { if (ui.pres) { rendreTablette('Excellent choix', `« ${esc(modele(mid)?.nom || '')} » est retenu. Votre tailleur va maintenant prendre vos mesures et préparer la commande avec vous.`, () => modalChoixClient(mid)); return; } modalChoixClient(mid); return; }
       const c = S.get('commandes', cid), m = modele(mid);
       if (c.modele !== mid) S.maj('commandes', cid, {modele: mid, options: defautsOptions(m), tissu: (m.conseilles || []).includes(c.tissu) ? c.tissu : c.tissu});
       if (location.hash.startsWith('#/magazine')) { go('modele/' + mid + '/' + cid); return; }
@@ -846,11 +863,15 @@
     tf: e => { ui.tf[e.dataset.k] = e.dataset.v; render(); },
     choisirTissu: e => { const id = location.hash.split('/')[2]; S.maj('commandes', id, {tissu: e.dataset.id}); render(); },
     vue: e => { ui.vue = e.dataset.v; render(); },
-    valider: e => { const c = S.get('commandes', e.dataset.id), t = tissu(c.tissu), b = K.metrage(K.contexte(c), t), m = c.metrageRetenu || b.metres;
+    valider: e => { const id = e.dataset.id;
+      if (ui.pres) { rendreTablette('Votre commande est prête', 'Votre tailleur va la relire avec vous et la valider.', () => { go('cmd/' + id + '/recap'); }); return; }
+      const c = S.get('commandes', id), ctx0 = K.contexte(c), manque = C.controles(ctx0.mes, ctx0.pcs).filter(x => x.manque || x.grave);
+      if (manque.length) { toast('Mesures incomplètes ou incohérentes pour ce modèle : ' + manque.slice(0, 3).map(x => x.msg.replace(/ : à saisir\./, '')).join(', ') + (manque.length > 3 ? '…' : '') + '.'); go('cmd/' + id + '/mesures'); return; }
+      const t = tissu(c.tissu), b = K.metrage(ctx0, t), m = c.metrageRetenu || b.metres;
       const rl = S.rouleauPour(t.id, m); if (!rl) { toast('Stock insuffisant pour ' + f1(m) + ' m : choisissez un autre tissu.'); return; }
       try { S.reserver(c, rl.id, m); } catch (x) { toast(x.message); return; }
       const pr = K.prix(m, t, modele(c.modele));
-      S.maj('commandes', c.id, {metrageCalc: b.metres, metrageRetenu: m, prix: pr, valide: new Date().toISOString()}); statut(c, 'tissu réservé');
+      S.maj('commandes', c.id, {metrageCalc: b.metres, metrageRetenu: m, prix: pr, prixConvenu: c.prixConvenu || pr.client, acompte: c.acompte ?? Math.round((c.prixConvenu || pr.client) * (D.atelier.acompteTaux ?? 30) / 100), livraison: c.livraison || ajoutJours(aujourdhui(), 7 * (D.atelier.delai || 4)), valide: new Date().toISOString()}); statut(c, 'tissu réservé');
       toast(ui.pres ? 'Commande validée. Merci !' : `Commande validée : ${f1(m)} m réservés sur le rouleau ${rl.id}.`); render(); },
     retenir: e => { const c = S.get('commandes', e.dataset.id), v = num($('retenu').value), r = $('rouleau').value; if (!v) { toast('Métrage retenu invalide.'); return; }
       try { if (c.statut !== 'brouillon' && c.statut !== 'mesures prises') S.reserver(c, r, v); } catch (x) { toast(x.message); render(); return; }
