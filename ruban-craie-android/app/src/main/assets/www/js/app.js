@@ -308,6 +308,32 @@
   const CROQUIS = {couleur: 'Blanc', motif: 'uni'}; // tissu blanc : les vignettes ressemblent à des croquis
   const CADRE = {v: '67 -6 166 250', g: '85 30 130 190', p: '70 196 160 250'}; // vignette recadrée sur la pièce concernée
   const vignette = (m, opts, pc, dos) => window.Dessin ? window.Dessin.svg(m, opts, CROQUIS, {dos, vignette: true}).replace(/ filter="url\(#[^)]*\)"/g, '').replace(/viewBox="[^"]*"/, v => dos ? `viewBox="${pc === 'g' ? '85 20 130 240' : '72 120 156 180'}"` : CADRE[pc] ? `viewBox="${CADRE[pc]}"` : v) : '';
+  // ---------- photo réaliste par IA (version en ligne uniquement : le serveur garde la clé et met les images en cache) ----------
+  const PHOTOS = {};
+  const iaDispo = () => !!window.FATY_WEB;
+  function cleIA(m, opts, t, dos) {
+    return JSON.stringify({modele: {type: m.type, nom: m.nom, coupe: m.coupe, smoking: !!(m.smoking || /smoking/i.test(m.nom || ''))}, options: {...defautsOptions(m), ...(opts || {})},
+      tissu: t ? {nom: t.nom, couleur: t.couleur, motif: t.motif, composition: t.composition, photo: t.photo} : null, dos: !!dos});
+  }
+  function contenuIA(k, m, opts, t, dos) {
+    const e = PHOTOS[k];
+    if (e && e.img) return `<img src="${e.img}" alt="Photo réaliste du modèle ${esc(m.nom)}">`;
+    const fond = `<div class="iafond">${window.Dessin ? window.Dessin.svg(m, opts, t, {urlTissu: x => S.urlConnue(x.photo), dos}) : ''}</div>`;
+    if (e && e.charge) return fond + `<div class="iabox"><span class="spin" aria-hidden="true"></span><b>Photo en préparation…</b><small>Environ 30 secondes. Vous pouvez continuer à choisir.</small></div>`;
+    if (e && e.err) return fond + `<div class="iabox"><b>Photo indisponible</b><small>${esc(e.err)}</small><button class="btn" data-act="cfgIA">Réessayer</button></div>`;
+    return fond + `<div class="iabox"><b>Photo réaliste</b><small>${t ? 'Le costume avec ce tissu et ces options, porté par un modèle.' : 'Choisissez d\'abord un tissu pour une photo fidèle.'}</small><button class="btn p" data-act="cfgIA">Créer la photo</button></div>`;
+  }
+  async function lancerIA(k) {
+    if (PHOTOS[k] && (PHOTOS[k].charge || PHOTOS[k].img)) return;
+    PHOTOS[k] = {charge: true}; majIA(k);
+    try {
+      const r = await fetch('/api/rendu', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-Faty': '1'}, body: k});
+      const j = await r.json().catch(() => ({}));
+      PHOTOS[k] = r.ok && j.image ? {img: j.image} : {err: j.erreur || 'Erreur du serveur (' + r.status + ').'};
+    } catch (e) { PHOTOS[k] = {err: 'Pas de connexion internet.'}; }
+    majIA(k);
+  }
+  function majIA(k) { const el = document.getElementById('cfgphoto'); if (el && el.dataset.k === k && ui.cfgIActx) { const [m, opts, t, dos] = ui.cfgIActx; el.innerHTML = contenuIA(k, m, opts, t, dos); } }
   function cfgEtat(m, cmd) {
     if (cmd && cmd.modele === m.id) return {opts: cmd.options, tissu: tissu(cmd.tissu)};
     ui.cfg = ui.cfg || {}; const e = ui.cfg[m.id] = ui.cfg[m.id] || {opts: {...defautsOptions(m)}, tissu: null};
@@ -339,7 +365,7 @@
     return `<div class="cfg">
       <aside class="cfgp">${panneau}</aside>
       <nav class="cfgt" aria-label="Personnaliser">${[['tissu', 'Tissu', 'tissu'], ['style', 'Style', 'ciseaux'], ['extras', 'Poches', 'poche'], ['details', 'Détails', 'pinceau']].map(([k, n, ic]) => `<button class="${tab === k ? 'on' : ''}" data-act="cfgTab" data-v="${k}">${svgI(ic)}<span>${n}</span></button>`).join('')}</nav>
-      <div class="cfgv">${dessin(m, opts, t, 'cfgd', !!ui.cfgDos)}<div class="cfgface" role="group" aria-label="Vue"><button class="${ui.cfgDos ? '' : 'on'}" data-act="cfgDos" data-v="">Face</button><button class="${ui.cfgDos ? 'on' : ''}" data-act="cfgDos" data-v="1">Dos</button></div>${pr ? `<span class="cfgbadge">${t ? '' : 'dès '}${money(pr)}</span>` : ''}
+      <div class="cfgv">${ui.cfgIA && iaDispo() ? (() => { const k = cleIA(m, opts, t, !!ui.cfgDos); ui.cfgIAk = k; ui.cfgIActx = [m, opts, t, !!ui.cfgDos]; return `<div class="cfgd cfgphoto" id="cfgphoto" data-k="${esc(k)}">${contenuIA(k, m, opts, t, !!ui.cfgDos)}</div>`; })() : dessin(m, opts, t, 'cfgd', !!ui.cfgDos)}${iaDispo() ? `<div class="cfgmode" role="group" aria-label="Rendu"><button class="${ui.cfgIA ? '' : 'on'}" data-act="cfgMode" data-v="">Croquis</button><button class="${ui.cfgIA ? 'on' : ''}" data-act="cfgMode" data-v="1">Photo</button></div>` : ''}<div class="cfgface" role="group" aria-label="Vue"><button class="${ui.cfgDos ? '' : 'on'}" data-act="cfgDos" data-v="">Face</button><button class="${ui.cfgDos ? 'on' : ''}" data-act="cfgDos" data-v="1">Dos</button></div>${pr ? `<span class="cfgbadge">${t ? '' : 'dès '}${money(pr)}</span>` : ''}
         <a class="cfgback" href="#/magazine${cmd ? '/' + esc(cmd.id) : ''}" aria-label="Retour au magazine">‹</a></div>
       <div class="cfgi"><p class="kick">${esc(type?.n || '')} · ${esc(m.coupe)}</p><h1>${esc(m.nom)}</h1>
         ${pr ? `<p class="cfgprix"><small>${t ? 'Prix indicatif' : 'À partir de'}</small>${money(pr)}</p><p class="cfgdel">Prêt en ${D.atelier.delai || 4} semaines environ · ${D.atelier.essayages ?? 2} essayages</p>` : ''}
@@ -986,6 +1012,8 @@
     pdfBon: e => { const c = S.get('commandes', e.dataset.id); toast(sortie(bonPdf(c, false), 'Bon de commande ' + c.id, 'partager', 'A4')); },
     pdfFiche: e => { const c = S.get('commandes', e.dataset.id); toast(sortie(bonPdf(c, true), 'Fiche de travail ' + c.id, 'imprimer', 'A4')); },
     cfgDos: e => { ui.cfgDos = !!e.dataset.v; render(); },
+    cfgMode: e => { ui.cfgIA = !!e.dataset.v; render(); },
+    cfgIA: () => { if (ui.cfgIAk) { if (PHOTOS[ui.cfgIAk] && PHOTOS[ui.cfgIAk].err) delete PHOTOS[ui.cfgIAk]; lancerIA(ui.cfgIAk); } },
     aide: e => { ui.aide = ui.aide === e.dataset.k ? null : e.dataset.k; render(); },
     retNouveau: e => { if (!D.clients.length) { toast('Créez d\'abord un client.'); return; } modalRet({client: e.dataset.cl || ''}); },
     retEdit: e => modalRet(S.get('retouches', e.dataset.id)),

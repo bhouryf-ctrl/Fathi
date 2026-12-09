@@ -247,6 +247,9 @@ route('DELETE', /^\/api\/admin\/ateliers\/([^/]+)$/, async (req, res, u, [, id])
   envoyer(res, 200, {ok: true});
 }, {admin: true});
 
+// ---------- photo réaliste par IA ----------
+require('./rendu')({route, q, envoyer, erreur, json, WWW});
+
 // ---------- fichiers ----------
 const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png',
   '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon'};

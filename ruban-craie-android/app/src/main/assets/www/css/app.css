@@ -593,3 +593,18 @@ input,select,textarea{border-radius:8px;min-height:44px;font-size:15px}
 .cfgchoix{display:grid;gap:3px;text-align:end;font-size:13px;color:var(--mute);margin-top:14px}.cfgchoix b{color:var(--ink);font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
 .cfgo.txt{grid-template-columns:repeat(3,minmax(0,1fr))}.cfgo.txt button{border:1px solid var(--line);border-radius:8px;padding:10px 6px;background:#fff;min-height:48px;align-content:center}.cfgo.txt button.on{border-color:var(--bx);box-shadow:inset 0 0 0 1px var(--bx)}.cfgo.txt button.on::before{display:none}
 @media (max-width:1100px){.cfgchoix{display:none}}
+
+/* photo réaliste par IA */
+.cfgmode{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px;gap:2px;z-index:2}
+.cfgmode button{border:0;background:none;padding:6px 12px;border-radius:6px;font:500 13px Inter,sans-serif;color:var(--mute);cursor:pointer;min-height:32px}
+.cfgmode button.on{background:#18181b;color:#fff}
+.cfgphoto{display:grid;place-items:center;overflow:hidden}
+.cfgphoto>img{width:100%;height:100%;object-fit:contain!important;object-position:center}
+.cfgphoto .iafond{position:absolute;inset:0;opacity:.25;filter:blur(1px)}.cfgphoto .iafond svg{position:absolute;inset:3% 0;width:100%;height:94%}
+.iabox{position:relative;z-index:1;max-width:280px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:8px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.08)}
+.iabox b{font:600 16px Inter,sans-serif}.iabox small{color:var(--mute);font-size:13px;line-height:1.4}.iabox .btn{justify-self:center;margin-top:4px}
+.iabox .spin{justify-self:center;width:28px;height:28px;border:3px solid #e4e1dc;border-top-color:#18181b;border-radius:50%;animation:iaspin .9s linear infinite}
+@keyframes iaspin{to{transform:rotate(360deg)}}
+@media (max-width:900px){.cfgface{transform:none;top:10px}.cfgmode{top:10px}.cfgface button,.cfgmode button{padding:5px 10px;font-size:12px}.iabox{max-width:240px;padding:14px}}
+@media (min-width:901px){.cfgv:has(.cfgmode) .cfgface{top:60px}}
+@media (max-width:900px){.cfgface{left:auto;right:10px}.cfgmode{left:10px;right:auto;transform:none}}

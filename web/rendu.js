@@ -1,0 +1,133 @@
+// Triza — photo réaliste du costume configuré, générée par OpenAI (gpt-image-1).
+// La photo du tissu sert d'image de référence ; les options deviennent une description précise.
+// Chaque image est gardée en base : une même configuration n'est jamais payée deux fois.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const MODELE = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1';
+const QUALITE = process.env.RENDU_QUALITE || 'medium';
+const QUOTA = +process.env.RENDU_QUOTA_JOUR || 40; // nouvelles images par atelier et par jour
+
+const PIECES = {
+  '2p': 'a bespoke two-piece suit (jacket and matching trousers)',
+  '3p': 'a bespoke three-piece suit (jacket, matching waistcoat and matching trousers)',
+  veste: 'a bespoke sport jacket, worn with plain charcoal wool trousers',
+  gilet: 'a bespoke waistcoat worn over a white long-sleeve dress shirt, with matching trousers, no jacket',
+  pantalon: 'bespoke tailored trousers worn with a tucked-in white dress shirt, no jacket'
+};
+const EN = {
+  revers: {'Cranté': 'notch lapels', 'En pointe': 'peak lapels', 'Châle': 'shawl collar'},
+  lrevers: {'Standard': 'medium-width lapels (8 cm)', 'Étroit': 'narrow lapels (6 cm)', 'Large': 'wide lapels (10 cm)'},
+  boutons: {'1 bouton': 'single-breasted, one button', '2 boutons': 'single-breasted, two buttons', '3 boutons': 'single-breasted, three buttons', 'Croisé 6×2': 'double-breasted six-on-two'},
+  poches: {'Passepoilées à rabat': 'flap hip pockets', 'Passepoilées': 'jetted hip pockets without flaps', 'Plaquées': 'patch hip pockets'},
+  ppoitrine: {'Passepoilée': 'welt breast pocket', 'Plaquée': 'patch breast pocket', 'Sans': 'no breast pocket'},
+  pticket: {'Avec': 'a small ticket pocket above the right hip pocket'},
+  epaules: {'Structurées': 'structured padded shoulders', 'Naturelles': 'natural soft shoulders', 'Sans épaulette': 'unpadded Neapolitan shoulders'},
+  fentes: {'Deux fentes': 'double side vents', 'Une fente': 'single centre vent', 'Sans fente': 'no vent'},
+  manchebt: {'4 boutons': 'four buttons on each cuff', '3 boutons': 'three buttons on each cuff', '4 boutonnières fonctionnelles': 'four working buttonholes on each cuff, last one left open'},
+  btcouleur: {'Corne noire': 'black horn buttons', 'Corne brune': 'brown horn buttons', 'Nacre': 'mother-of-pearl buttons', 'Métal doré': 'gold metal buttons'},
+  boutonniere: {'Bordeaux': 'a burgundy-thread lapel buttonhole', 'Moutarde': 'a mustard-thread lapel buttonhole', 'Blanche': 'a white-thread lapel buttonhole'},
+  surpiq: {'Visibles': 'visible pick stitching along lapels and edges'},
+  coudieres: {'Daim brun': 'brown suede elbow patches', 'Daim gris': 'grey suede elbow patches'},
+  doublure: {'Bordeaux': 'burgundy lining', 'Moutarde': 'mustard lining', 'Bleu nuit': 'midnight blue lining', 'Gris perle': 'pearl grey lining', 'Paisley': 'paisley lining'},
+  gboutons: {'5 boutons': 'five-button waistcoat', '6 boutons': 'six-button waistcoat'},
+  gdos: {'Doublure satinée': 'waistcoat back in satin lining', 'Même tissu': 'waistcoat back in the same fabric'},
+  pinces: {'Sans pince': 'flat-front trousers', 'Une pince': 'single-pleated trousers', 'Deux pinces': 'double-pleated trousers'},
+  ppoches: {'Italiennes': 'slanted side pockets', 'Droites': 'straight side seam pockets'},
+  bas: {'Sans revers': 'plain hems with a slight break', 'Revers 4 cm': '4 cm turn-ups (cuffs) at the hem'},
+  ceinture: {'Passants': 'belt loops', 'Pattes de serrage': 'side adjusters instead of belt loops', 'Boutons de bretelles': 'brace buttons'},
+  parriere: {'Deux': 'two back welt pockets', 'Une': 'one back welt pocket', 'Sans': 'no back pockets'}
+};
+const MOTIF = {uni: 'solid', 'rayé': 'striped', carreaux: 'checked', 'chevrons': 'herringbone'};
+
+function description(modele, options, tissu, dos) {
+  const type = PIECES[modele.type] ? modele.type : '2p', o = options || {};
+  const veste = ['2p', '3p', 'veste'].includes(type), gilet = ['3p', 'gilet'].includes(type);
+  const det = [];
+  const ajoute = (k, pc) => { if (pc && EN[k] && EN[k][o[k]]) det.push(EN[k][o[k]]); };
+  if (veste) {
+    if (modele.smoking) det.push('tuxedo with black satin-faced lapels, worn with a black bow tie instead of a necktie');
+    ['boutons', 'revers', 'lrevers', 'epaules', 'poches', 'ppoitrine', 'pticket', 'manchebt', 'btcouleur', 'boutonniere', 'surpiq'].forEach(k => ajoute(k, 1));
+    if (modele.coupe === 'Cintrée') det.push('slim, waist-suppressed fit'); else if (modele.coupe) det.push('classic fit');
+    if (dos) ['fentes', 'coudieres'].forEach(k => ajoute(k, 1));
+  }
+  if (gilet) { ajoute('gboutons', 1); if (dos && type === 'gilet') ajoute('gdos', 1); }
+  if (type !== 'veste') { ['pinces', 'ppoches', 'bas', 'ceinture'].forEach(k => ajoute(k, 1)); if (dos) ajoute('parriere', 1); }
+  const t = tissu || {};
+  const etoffe = [MOTIF[t.motif] || '', (t.couleur || '').toLowerCase() === 'bleu' ? 'navy' : '', t.composition ? `(${t.composition})` : ''].filter(Boolean).join(' ');
+  return [
+    'Photorealistic full-length studio fashion photograph for a bespoke tailor\'s website.',
+    `A well-groomed man in his early thirties, short brown hair, ${dos ? 'seen from directly behind, standing straight, arms relaxed, showing the back of the garment' : 'standing straight facing the camera, arms relaxed at his sides, neutral confident expression'}.`,
+    `He wears ${PIECES[type]}.`,
+    t.photo ? `The garment fabric must exactly match the fabric swatch in the reference image: same colour, same weave, same pattern at a realistic scale${etoffe ? ` — a ${etoffe} cloth` : ''}.` : (etoffe ? `Fabric: ${etoffe} cloth.` : ''),
+    det.length ? 'Tailoring details: ' + det.join('; ') + '.' : '',
+    modele.smoking ? 'Crisp white dress shirt, black patent shoes.' : 'Crisp white dress shirt, plain blue silk tie, dark brown leather oxford shoes.',
+    'Whole figure visible from head to shoes, centred, light warm-grey seamless studio background, soft diffused lighting, sharp focus on the fabric texture, natural drape and realistic folds, impeccable fit.',
+    'No text, no logo, no watermark, no other people.'
+  ].filter(Boolean).join(' ');
+}
+
+module.exports = function installer({route, q, envoyer, erreur, json, WWW}) {
+  q(`create table if not exists faty_rendus (hash text primary key, atelier_id text, mime text not null, data bytea not null, cree timestamptz not null default now())`)
+    .catch(e => console.error('Table des rendus :', e.message));
+
+  async function photoTissu(atelierId, photo) {
+    if (!photo) return null;
+    const m = /^fab\/([a-z0-9_-]+)\.jpg$/i.exec(photo);
+    if (m) { try { return {data: fs.readFileSync(path.join(WWW, 'fab', m[1] + '.jpg')), mime: 'image/jpeg'}; } catch (e) { return null; } }
+    if (/^[A-Za-z0-9_-]{1,64}$/.test(photo)) {
+      const r = await q('select mime, data from faty_photos where atelier_id = $1 and cle = $2', [atelierId, photo]);
+      if (r.rowCount) return {data: r.rows[0].data, mime: r.rows[0].mime};
+    }
+    return null;
+  }
+
+  // Une seule génération à la fois pour une même configuration
+  const enCours = new Map();
+
+  route('POST', /^\/api\/rendu$/, async (req, res, u) => {
+    const cle = process.env.OPENAI_API_KEY;
+    if (!cle) return erreur(res, 503, 'La photo réaliste n\'est pas encore activée sur ce serveur (clé OpenAI manquante).');
+    const {modele = {}, options = {}, tissu = null, dos = false} = await json(req, 50e3);
+    const prompt = description(modele, options, tissu, !!dos);
+    const ref = await photoTissu(u.atelier_id, tissu && tissu.photo);
+    const hash = crypto.createHash('sha256').update(JSON.stringify([MODELE, QUALITE, prompt, ref ? crypto.createHash('sha1').update(ref.data).digest('hex') : ''])).digest('hex');
+    const deja = await q('select mime, data from faty_rendus where hash = $1', [hash]);
+    if (deja.rowCount) return envoyer(res, 200, {image: `data:${deja.rows[0].mime};base64,${deja.rows[0].data.toString('base64')}`, cache: true});
+    const n = await q(`select count(*)::int as n from faty_rendus where atelier_id = $1 and cree > now() - interval '1 day'`, [u.atelier_id]);
+    if (n.rows[0].n >= QUOTA) return erreur(res, 429, `Limite de ${QUOTA} nouvelles photos par jour atteinte. Les photos déjà faites restent disponibles.`);
+
+    if (!enCours.has(hash)) enCours.set(hash, (async () => {
+      let r;
+      if (ref) {
+        const fd = new FormData();
+        fd.append('model', MODELE); fd.append('prompt', prompt); fd.append('size', '1024x1536'); fd.append('quality', QUALITE); fd.append('n', '1'); fd.append('output_format', 'jpeg'); fd.append('output_compression', '85');
+        fd.append('image[]', new Blob([ref.data], {type: ref.mime}), 'tissu.' + (ref.mime === 'image/png' ? 'png' : ref.mime === 'image/webp' ? 'webp' : 'jpg'));
+        r = await fetch('https://api.openai.com/v1/images/edits', {method: 'POST', headers: {Authorization: 'Bearer ' + cle}, body: fd});
+      } else {
+        r = await fetch('https://api.openai.com/v1/images/generations', {method: 'POST', headers: {Authorization: 'Bearer ' + cle, 'Content-Type': 'application/json'},
+          body: JSON.stringify({model: MODELE, prompt, size: '1024x1536', quality: QUALITE, n: 1, output_format: 'jpeg', output_compression: 85})});
+      }
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { const e = new Error((j.error && j.error.message) || ('OpenAI ' + r.status)); e.statut = r.status; throw e; }
+      const b64 = j.data && j.data[0] && j.data[0].b64_json;
+      if (!b64) throw new Error('Réponse OpenAI sans image.');
+      const data = Buffer.from(b64, 'base64');
+      await q('insert into faty_rendus (hash, atelier_id, mime, data) values ($1, $2, $3, $4) on conflict do nothing', [hash, u.atelier_id, 'image/jpeg', data]);
+      return data;
+    })().finally(() => setTimeout(() => enCours.delete(hash), 1000)));
+    try {
+      const data = await enCours.get(hash);
+      envoyer(res, 200, {image: 'data:image/jpeg;base64,' + data.toString('base64')});
+    } catch (e) {
+      console.error('Rendu OpenAI :', e.statut || '', e.message);
+      const msg = e.statut === 401 ? 'La clé OpenAI est refusée : vérifiez-la dans les réglages du serveur.'
+        : e.statut === 429 ? 'Le service OpenAI est saturé ou le crédit est épuisé. Réessayez plus tard.'
+        : e.statut === 400 ? 'OpenAI a refusé cette demande : ' + e.message : 'La photo n\'a pas pu être générée. Réessayez.';
+      erreur(res, 502, msg);
+    }
+  }, {atelier: true});
+};
+module.exports.description = description;
