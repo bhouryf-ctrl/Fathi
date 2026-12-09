@@ -1,6 +1,7 @@
 /* Triza — calculs d'une commande : patron, métrage, prix. Indépendant de l'affichage.
    Calcul.contexte(cmd) -> {modele, type, pcs, mes (valeurs + aisances), client}
    Calcul.patronPantalon(ctx) -> patron (Patron.pantalon) ou null si mesures incomplètes
+   Calcul.patronVeste(ctx) -> patron (Patron.veste) ou null
    Calcul.metrage(ctx, tissu, atelier, rapide) -> {metres, detail:[{pc, m, methode}], plan, patron}  (rapide : aperçu, un peu plus large)
    Calcul.prix(metres, tissu, modele, atelier) -> {tissu, facon, total, client} */
 (function (root) {
@@ -21,6 +22,10 @@
     const m = ctx.mes;
     return root.Patron.pantalon({taille: num(m.taille) + (+ctx.ais.taille || 0), bassin: num(m.bassin) + (+ctx.ais.bassin || 0), pantalon: num(m.pantalon), entrejambe: num(m.entrejambe), cuisse: num(m.cuisse)},
       {...C.optionsPantalon(ctx.cmd.options, ctx.modele, m), couture: S.d.atelier.couture || 1, ...(ctx.cmd.patronOpts || {})});
+  }
+  function patronVeste(ctx) {
+    if (!root.Patron || !root.Patron.veste || !ctx.pcs.includes('v') || !mesuresOk(ctx, 'v')) return null;
+    return root.Patron.veste(ctx.mes, {...C.optionsVeste(ctx.cmd.options, ctx.modele), couture: S.d.atelier.couture || 1, ...(ctx.cmd.patronVeste || {})});
   }
   const cache = new Map();
   function metrage(ctx, tissu, at = S.d.atelier, rapide = false) {
@@ -51,5 +56,5 @@
     const t = Math.round(metres * (tissu ? +tissu.prixVente || 0 : 0)), o = C.supplement(opts || {}), f = (+(modele && modele.facon) || 0) + o;
     return {tissu: t, facon: f, options: o, total: t + f, client: at.prixClient === 'tissu' ? t + o : t + f};
   }
-  root.Calcul = {contexte, mesuresOk, patronPantalon, metrage, prix};
+  root.Calcul = {contexte, mesuresOk, patronPantalon, patronVeste, metrage, prix};
 })(typeof window !== 'undefined' ? window : globalThis);

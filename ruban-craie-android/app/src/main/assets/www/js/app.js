@@ -698,26 +698,34 @@
   }
 
   // ---------- E9 Patron ----------
-  function patInit(c) {
-    const ctx = K.contexte(c), base = C.optionsPantalon(c.options, ctx.modele, ctx.mes);
-    ui.pat = {cmd: c.id, ...base, couture: D.atelier.couture || 1, ...(c.patronOpts || {}), mode: 'imp', piece: 0, step: 0, sortie: 'traceur'};
+  const VET = {p: 'pantalon', v: 'veste'};
+  const vetsPatron = ctx => ctx.pcs.filter(p => C.GABARITS[p] && (p !== 'v' || window.Patron.veste));
+  function patInit(c, vet) {
+    const ctx = K.contexte(c), base = C.optionsPantalon(c.options, ctx.modele, ctx.mes), vs = vetsPatron(ctx);
+    vet = vs.includes(vet) ? vet : vs.includes('p') ? 'p' : vs[0];
+    ui.pat = {cmd: c.id, vet, ...base, couture: D.atelier.couture || 1, ...(c.patronOpts || {}), aisance: 10, ...(vet === 'v' ? c.patronVeste || {} : {}), mode: ui.pat && ui.pat.cmd === c.id ? ui.pat.mode : 'imp', piece: 0, step: 0, sortie: ui.pat && ui.pat.cmd === c.id ? ui.pat.sortie : 'traceur'};
   }
   function patCalc(c) {
     const ctx = K.contexte(c), P = ui.pat, m = ctx.mes;
+    if (P.vet === 'v') {
+      if (!K.mesuresOk(ctx, 'v')) return null;
+      return window.Patron.veste(m, {...C.optionsVeste(c.options, ctx.modele), couture: +P.couture, aisance: +P.aisance || 10});
+    }
     if (!K.mesuresOk(ctx, 'p')) return null;
     return window.Patron.pantalon({taille: num(m.taille) + (+ctx.ais.taille || 0), bassin: num(m.bassin) + (+ctx.ais.bassin || 0), pantalon: num(m.pantalon), entrejambe: num(m.entrejambe), cuisse: num(m.cuisse)},
       {pinces: +P.pinces, revers: +P.revers, bas: +P.bas, ceinture: +P.ceinture, couture: +P.couture});
   }
   function vPatron(c) {
-    const ctx = K.contexte(c);
-    if (!ctx.pcs.includes('p')) return `<div class="empty">Le patron de ce modèle (${esc(ctx.type.n.toLowerCase())}) n'est pas encore disponible : la veste et le gilet arrivent en V2.</div>${barre(`#/cmd/${esc(c.id)}/recap`, `<a class="btn p big" href="#/cmd/${esc(c.id)}/coupe">Suivant : la coupe ›</a>`)}`;
-    if (!ui.pat || ui.pat.cmd !== c.id) patInit(c);
-    const P = ui.pat, pat = patCalc(c), sel = (id, v, opts) => `<select data-pat="${id}">${opts.map(([a, b]) => `<option value="${a}" ${String(v) === String(a) ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
-    const autres = ctx.pcs.filter(p => !C.GABARITS[p]).map(p => C.PIECES[p].toLowerCase());
-    const gen = D.patrons.filter(x => x.commande === c.id).sort((a, b) => b.date.localeCompare(a.date));
+    const ctx = K.contexte(c), vs = vetsPatron(ctx);
+    if (!vs.length) return `<div class="empty">Le patron de ce modèle (${esc(ctx.type.n.toLowerCase())}) n'est pas encore disponible : le gilet arrive bientôt.</div>${barre(`#/cmd/${esc(c.id)}/recap`, `<a class="btn p big" href="#/cmd/${esc(c.id)}/coupe">Suivant : la coupe ›</a>`)}`;
+    if (!ui.pat || ui.pat.cmd !== c.id || !vs.includes(ui.pat.vet)) patInit(c);
+    const P = ui.pat, veste = P.vet === 'v', pat = patCalc(c), sel = (id, v, opts) => `<select data-pat="${id}">${opts.map(([a, b]) => `<option value="${a}" ${String(v) === String(a) ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+    const autres = ctx.pcs.filter(p => !vs.includes(p)).map(p => C.PIECES[p].toLowerCase());
+    const gen = D.patrons.filter(x => x.commande === c.id && (x.piece || 'p') === P.vet).sort((a, b) => b.date.localeCompare(a.date));
     const sorties = [['traceur', 'Traceur', 'rouleau ' + (D.atelier.traceur || 91) + ' cm'], ['A0', 'Traceur', 'feuilles A0'], ['A4', 'Imprimante', 'pages A4'], ['A3', 'Imprimante', 'pages A3']];
-    const traceur = P.sortie === 'traceur' || P.sortie === 'A0';
+    const traceur = P.sortie === 'traceur' || P.sortie === 'A0', ov = veste ? C.optionsVeste(c.options, ctx.modele) : null;
     const form = `<form class="patf" onsubmit="return false">
+      ${vs.length > 1 ? `<div class="pmode" role="tablist">${vs.map(k => `<button role="tab" data-act="pvet" data-v="${k}" aria-selected="${P.vet === k}">${C.PIECES[k]}</button>`).join('')}</div>` : ''}
       <div class="pmode" role="tablist">${[['imp', 'Patron à imprimer'], ['pas', 'Tracé à la main']].map(([k, n]) => `<button role="tab" data-act="pmode" data-v="${k}" aria-selected="${P.mode === k}">${n}</button>`).join('')}</div>
       ${P.mode === 'imp' ? `<p class="lbl">Où imprimer ?</p><div class="outs">${sorties.map(([k, a, b]) => `<button data-act="psortie" data-v="${k}" aria-pressed="${P.sortie === k}"><b>${a}</b><small>${b}</small></button>`).join('')}</div>
         <button class="btn p big w" data-act="imprimerPatron" data-id="${esc(c.id)}" ${pat ? '' : 'disabled'}>${traceur ? 'Enregistrer pour le traceur' : 'Imprimer le patron'}</button>
@@ -725,17 +733,28 @@
         <p class="small">Imprimez à 100 %, puis vérifiez le carré de 10 cm.</p>`
         : `<button class="btn p big w" data-act="imprimerFiche" data-id="${esc(c.id)}" ${pat ? '' : 'disabled'}>Imprimer la fiche de cotes</button>`}
       <details ${ui.patRegl ? 'open' : ''} data-act-toggle="patRegl"><summary>Régler le patron</summary>
-        <label>Pinces${sel('pinces', P.pinces, [[0, 'Sans pince'], [1, 'Une pince'], [2, 'Deux pinces']])}</label>
+        ${veste ? `<label>Aisance de poitrine${sel('aisance', P.aisance, [[8, '8 cm (près du corps)'], [10, '10 cm (classique)'], [12, '12 cm (ample)']])}</label>
+        <label>Valeurs de couture${sel('couture', P.couture, [[1, '1 cm'], [1.5, '1,5 cm']])}</label>
+        <p class="small">Revers ${esc(ov.revers.toLowerCase())} ${esc(ov.lrevers.toLowerCase())}, ${esc(ov.boutons)}, ${esc(ov.fentes.toLowerCase())}, épaules ${esc(ov.epaules.toLowerCase())} : repris du configurateur (<a href="#/modele/${esc(c.modele)}">modifier</a>).</p>`
+        : `<label>Pinces${sel('pinces', P.pinces, [[0, 'Sans pince'], [1, 'Une pince'], [2, 'Deux pinces']])}</label>
         <label>Bas${sel('revers', P.revers, [[0, 'Sans revers'], [4, 'Revers 4 cm']])}</label>
         <label>Tour du bas (cm)<input data-pat="bas" inputmode="decimal" value="${esc(P.bas)}"></label>
         <label>Hauteur de ceinture${sel('ceinture', P.ceinture, [[3.5, '3,5 cm'], [4, '4 cm'], [5, '5 cm (taille haute)']])}</label>
         <label>Valeurs de couture${sel('couture', P.couture, [[1, '1 cm'], [1.5, '1,5 cm']])}</label>
-        <p class="small">Aisances du client : taille ${f1(ctx.ais.taille)} cm, bassin ${f1(ctx.ais.bassin)} cm (<a href="#/cmd/${esc(c.id)}/mesures">modifier</a>).</p></details>
-      ${autres.length ? `<p class="small">${esc(autres.join(' et '))} : patron pas encore disponible (V2).</p>` : ''}
+        <p class="small">Aisances du client : taille ${f1(ctx.ais.taille)} cm, bassin ${f1(ctx.ais.bassin)} cm (<a href="#/cmd/${esc(c.id)}/mesures">modifier</a>).</p>`}</details>
+      ${autres.length ? `<p class="small">${esc(autres.join(' et '))} : patron pas encore disponible.</p>` : ''}
       ${gen.length ? `<p class="small">Déjà imprimé le ${dateFr(gen[0].date)} à ${heureFr(gen[0].date)} (${esc(gen[0].format)}).</p>` : ''}</form>`;
     let vue;
-    if (!pat) vue = `<div class="empty">Mesures du pantalon incomplètes ou incohérentes. <a href="#/cmd/${esc(c.id)}/mesures">Revoir les mesures</a>.</div>`;
+    if (!pat) vue = `<div class="empty">Mesures ${veste ? 'de la veste' : 'du pantalon'} incomplètes ou incohérentes. <a href="#/cmd/${esc(c.id)}/mesures">Revoir les mesures</a>.</div>`;
     else if (P.mode === 'pas') vue = pasApas(pat);
+    else if (veste) { const k = pat.checks;
+      vue = `<div class="patsvg">${window.Patron.svg(pat, {grid: true, client: client(c.client)?.nom, ref: c.id})}</div>
+        <details class="ctl"><summary>Contrôles du patron</summary><dl class="dl sm"><dt>Poitrine du patron</dt><dd>${f1(k.poitrine)} cm <small>aisance ${f1(k.aisancePoitrine)} cm</small></dd>
+        <dt>Taille du patron</dt><dd>${f1(k.taille)} cm <small>mesure ${f1(k.tailleMesure)} cm</small></dd><dt>Bassin du patron</dt><dd>${f1(k.bassin)} cm <small>aisance ${f1(k.aisanceBassin)} cm</small></dd>
+        <dt>Emmanchure</dt><dd>${f1(k.emmanchure)} cm</dd><dt>Tête de manche</dt><dd>${f1(k.teteManche)} cm <small>embu ${f1(k.embu)} cm</small></dd>
+        <dt>Épaule</dt><dd>dos ${f1(k.epaule[0])} · devant ${f1(k.epaule[1])} cm</dd><dt>Couture dos</dt><dd>dos ${f1(k.coutureDos[0])} · petit côté ${f1(k.coutureDos[1])} cm</dd>
+        <dt>Couture de côté</dt><dd>petit côté ${f1(k.coutureCote[0])} · devant ${f1(k.coutureCote[1])} cm</dd><dt>Manche, couture arrière</dt><dd>dessus ${f1(k.coutureArriereManche[0])} · dessous ${f1(k.coutureArriereManche[1])} cm</dd></dl></details>
+        <p class="small">Patron de base : faites une toile d'essayage avant de couper le tissu.</p>`; }
     else { const k = pat.checks;
       vue = `<div class="patsvg">${window.Patron.svg(pat, {grid: true, client: client(c.client)?.nom, ref: c.id})}</div>
         <details class="ctl"><summary>Contrôles du patron</summary><dl class="dl sm"><dt>Bassin du patron</dt><dd>${f1(k.bassin)} cm <small>aisance ${f1(k.aisanceBassin)} cm</small></dd><dt>Cuisse du patron</dt><dd>${f1(k.cuisse)} cm ${k.cuisseMesure ? `<small>aisance ${f1(k.aisanceCuisse)} cm</small>` : ''}</dd>
@@ -747,18 +766,18 @@
     const P = ui.pat, E = window.Patron.etapes(pat), pc = E[P.piece] || E[0], n = pc.steps.length, k = Math.min(P.step, n), st = pc.steps[k];
     return `<div class="chips">${E.map((x, i) => `<button data-act="ppiece" data-v="${i}" aria-pressed="${i === P.piece}">${x.nom}</button>`).join('')}</div>
       <div class="pstep"><div class="psch">${window.Patron.etapeSvg(pc, k)}</div><div><p class="kick">${k < n ? `Étape ${k + 1} sur ${n}` : 'Récapitulatif'}</p><h3>${k < n ? esc(st.titre) : esc(pc.nom) + ' : toutes les cotes'}</h3>
-      ${k < n ? `<p>${esc(st.texte).replace(/\b([a-m]) = ([\d,]+ cm)/g, '<b class="lt">$1</b> = <b>$2</b>')}</p>` : `<table class="tbl"><tbody>${pc.cotes.map(x => `<tr><td><b class="lt">${x.l}</b></td><td class="n">${f1(x.v)} cm</td><td>${esc(x.d)}</td></tr>`).join('')}</tbody></table>`}
-      <div class="acts"><button class="btn big" data-act="pstep" data-v="-1" ${k === 0 ? 'disabled' : ''}>‹ Précédente</button><button class="btn p big" data-act="pstep" data-v="1">${k < n - 1 ? 'Suivante ›' : k === n - 1 ? 'Récapitulatif ›' : P.piece < E.length - 1 ? E[P.piece + 1].nom + ' ›' : 'Revoir le devant'}</button></div></div></div>`;
+      ${k < n ? `<p>${esc(st.texte).replace(/\b([a-z]) = ([\d,]+ cm)/g, '<b class="lt">$1</b> = <b>$2</b>')}</p>` : `<table class="tbl"><tbody>${pc.cotes.map(x => `<tr><td><b class="lt">${x.l}</b></td><td class="n">${f1(x.v)} cm</td><td>${esc(x.d)}</td></tr>`).join('')}</tbody></table>`}
+      <div class="acts"><button class="btn big" data-act="pstep" data-v="-1" ${k === 0 ? 'disabled' : ''}>‹ Précédente</button><button class="btn p big" data-act="pstep" data-v="1">${k < n - 1 ? 'Suivante ›' : k === n - 1 ? 'Récapitulatif ›' : P.piece < E.length - 1 ? E[P.piece + 1].nom + ' ›' : 'Revoir ' + E[0].nom.toLowerCase()}</button></div></div></div>`;
   }
   function genererPatron(c, partage) {
     const pat = patCalc(c); if (!pat) return;
-    const P = ui.pat, cl = client(c.client), info = {client: cl ? cl.nom : '', ref: c.id, titre: 'Patron de pantalon · ' + (modele(c.modele)?.nom || '')};
+    const P = ui.pat, cl = client(c.client), veste = P.vet === 'v', gab = veste ? 'veste-1' : window.Patron.version, info = {client: cl ? cl.nom : '', ref: c.id, titre: 'Patron de ' + VET[P.vet] + ' · ' + (modele(c.modele)?.nom || '')};
     let bytes, msg;
     if (P.sortie === 'traceur') {
       const larg = +D.atelier.traceur || 91;
       const r = window.Metrage.placer(pat.pieces.map(p => ({id: p.id, nom: p.nom, poly: p.cut, n: 1})), {laize: larg, lisiere: 1, ecart: 1.5, marge: 0, arrondi: 1, sens: true});
       if (r.horsLaize.length) { toast('Pièce trop large pour le rouleau de ' + larg + ' cm : ' + r.horsLaize.join(', ') + '. Choisissez les feuilles A0.'); return; }
-      bytes = window.Patron.pdfRoll(window.Patron.place(pat, r.places), {...info, largeur: larg, gabarit: window.Patron.version});
+      bytes = window.Patron.pdfRoll(window.Patron.place(pat, r.places), {...info, largeur: larg, gabarit: gab});
       msg = sortie(bytes, `Patron ${c.id} ${info.client} traceur ${larg}cm`, partage ? 'partager' : 'enregistrer');
     } else if (P.sortie === 'A0') {
       bytes = window.Patron.pdf(pat, {...info, page: 'A0'});
@@ -767,9 +786,10 @@
       bytes = window.Patron.pdf(pat, {...info, page: P.sortie});
       msg = sortie(bytes, `Patron ${c.id} ${info.client}`, 'imprimer', P.sortie);
     }
-    S.ajout('patrons', {commande: c.id, gabarit: window.Patron.version, date: new Date().toISOString(), format: P.sortie === 'traceur' ? 'traceur ' + (D.atelier.traceur || 91) + ' cm' : P.sortie,
-      params: {pinces: P.pinces, revers: P.revers, bas: P.bas, ceinture: P.ceinture, couture: P.couture}, mesure: c.mesure, aisances: K.contexte(c).ais});
-    S.maj('commandes', c.id, {patronOpts: {pinces: P.pinces, revers: P.revers, bas: P.bas, ceinture: P.ceinture, couture: P.couture}});
+    const params = veste ? {aisance: P.aisance, couture: P.couture, ...C.optionsVeste(c.options, modele(c.modele))} : {pinces: P.pinces, revers: P.revers, bas: P.bas, ceinture: P.ceinture, couture: P.couture};
+    S.ajout('patrons', {commande: c.id, piece: P.vet, gabarit: gab, date: new Date().toISOString(), format: P.sortie === 'traceur' ? 'traceur ' + (D.atelier.traceur || 91) + ' cm' : P.sortie,
+      params, mesure: c.mesure, aisances: K.contexte(c).ais});
+    S.maj('commandes', c.id, veste ? {patronVeste: {aisance: P.aisance, couture: P.couture}} : {patronOpts: {pinces: P.pinces, revers: P.revers, bas: P.bas, ceinture: P.ceinture, couture: P.couture}});
     if (c.statut === 'tissu réservé') statut(c, 'patron imprimé');
     toast(msg); render();
   }
@@ -864,7 +884,7 @@
         <label class="chk"><input type="checkbox" name="tailleHaute" ${m.tailleHaute ? 'checked' : ''}> Pantalon taille haute (ceinture 5 cm, bas 46 cm)</label>
         <fieldset class="w"><legend>Tissus conseillés</legend>${D.tissus.map(t => `<label class="chk"><input type="checkbox" name="cons" value="${esc(t.id)}" ${(m.conseilles || []).includes(t.id) ? 'checked' : ''}> ${esc(t.nom)}</label>`).join('')}</fieldset>
         <label class="chk"><input type="checkbox" name="actif" ${m.actif !== false ? 'checked' : ''}> Visible dans le magazine</label>
-        <p class="small">Gabarits : ${type.pc.map(p => C.PIECES[p] + (C.GABARITS[p] ? ' (patron ' + C.GABARITS[p] + ')' : ' (pas de gabarit, V2)')).join(', ')}.</p>
+        <p class="small">Gabarits : ${type.pc.map(p => C.PIECES[p] + (C.GABARITS[p] ? ' (patron ' + C.GABARITS[p] + ')' : ' (pas encore de gabarit)')).join(', ')}.</p>
         <button class="btn p big w" data-act="enregModele" data-id="${esc(m.id)}">Enregistrer</button></form>
       <section class="card pad"><h2>Photos</h2><div class="gal sm">${(m.photos || []).map((p, i) => `<div class="ph" style="background-image:url('${esc(S.urlConnue(p))}')"><button class="rm" data-act="rmPhoto" data-id="${esc(m.id)}" data-v="${i}" aria-label="Retirer la photo">×</button></div>`).join('')}</div>
         <label class="btn p">Ajouter une photo<input type="file" accept="image/*" id="mphoto" data-id="${esc(m.id)}" hidden></label><p class="small">Photos portrait, personne portant le costume. Utilisez vos propres photos ou des photos libres de droits.</p></section></div></div>`;
@@ -1051,7 +1071,9 @@
       if (d < 0) ui.pat.step = Math.max(0, ui.pat.step - 1); else if (ui.pat.step < n) ui.pat.step++; else { ui.pat.piece = ui.pat.piece < E.length - 1 ? ui.pat.piece + 1 : 0; ui.pat.step = 0; } render(); },
     imprimerPatron: e => genererPatron(S.get('commandes', e.dataset.id), false),
     partagerPatron: e => genererPatron(S.get('commandes', e.dataset.id), true),
-    imprimerFiche: e => { const c = S.get('commandes', e.dataset.id), pat = patCalc(c); toast(sortie(window.Patron.fiche(window.Patron.etapes(pat), {client: client(c.client)?.nom, titre: 'Pantalon ' + c.id}), 'Fiche de cotes ' + c.id, 'imprimer', 'A4')); },
+    imprimerFiche: e => { const c = S.get('commandes', e.dataset.id), pat = patCalc(c), v = ui.pat.vet === 'v';
+      toast(sortie(window.Patron.fiche(window.Patron.etapes(pat), {client: client(c.client)?.nom, titre: (v ? 'Veste ' : 'Pantalon ') + c.id, repere: v ? 'cotes en centimètres, depuis le milieu dos (vertical) et la ligne de nuque (horizontal)' : ''}), 'Fiche de cotes ' + c.id, 'imprimer', 'A4')); },
+    pvet: e => { patInit(S.get('commandes', ui.pat.cmd), e.dataset.v); render(); },
     couper: e => { const c = S.get('commandes', e.dataset.id), q = num($('coupeQ').value); if (!q) { toast('Indiquez le métrage coupé.'); return; }
       if (!confirm(`Sortir ${f1(q)} m du rouleau ${c.rouleau} ?`)) return;
       try { S.sortir(c, q); } catch (x) { toast(x.message); return; } S.maj('commandes', c.id, {coupe: new Date().toISOString()}); statut(c, 'coupé'); toast('Tissu sorti du stock.'); render(); },

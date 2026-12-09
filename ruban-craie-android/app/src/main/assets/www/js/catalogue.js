@@ -5,8 +5,8 @@
 
   // Pièces : v veste, p pantalon, g gilet
   const PIECES = {v: 'Veste', p: 'Pantalon', g: 'Gilet'};
-  // Gabarits de patron disponibles (codés dans vendor/patron.js), par pièce. La veste et le gilet arrivent en V2.
-  const GABARITS = {p: 'pantalon-1'};
+  // Gabarits de patron disponibles (vendor/patron.js, vendor/patron-veste.js), par pièce. Le gilet arrive ensuite.
+  const GABARITS = {p: 'pantalon-1', v: 'veste-1'};
 
   const TYPES = [
     {id: '2p', n: 'Costume 2 pièces', pc: ['v', 'p']},
@@ -104,6 +104,12 @@
     };
   }
 
+  // Options du patron de veste à partir des options de la commande et du modèle
+  function optionsVeste(o = {}, modele = {}) {
+    return {revers: o.revers || 'Cranté', boutons: o.boutons || (modele.coupe === 'Croisée' ? 'Croisé 6×2' : '2 boutons'), lrevers: o.lrevers || 'Standard', epaules: o.epaules || 'Structurées',
+      fentes: o.fentes || 'Deux fentes', ppoitrine: o.ppoitrine || 'Passepoilée', pticket: o.pticket || 'Sans', coupe: modele.coupe || 'Droite'};
+  }
+
   // Estimation rapide (EF-34) : mètres pour une laize de 150 cm, par pièce et par taille (tour de poitrine ou de bassin).
   const ESTIM = {v: [[100, 1.6], [112, 1.75], [999, 1.95]], g: [[100, .7], [112, .8], [999, .9]], p: [[100, 1.2], [112, 1.3], [999, 1.45]]};
   function estimation(pc, mes = {}, laize = 150) {
@@ -163,5 +169,5 @@
     return {atelier: at, tissus, rouleaux, mouvements, modeles, clients, mesures, commandes: [], patrons: []};
   }
 
-  root.Catalogue = {PIECES, GABARITS, TYPES, OCCASIONS, COUPES, MESURES, SILHOUETTE, mesuresPour, controles, OPTIONS, optionsPour, optionsPantalon, estimation, STATUTS, graine, num, supplement};
+  root.Catalogue = {PIECES, GABARITS, TYPES, OCCASIONS, COUPES, MESURES, SILHOUETTE, mesuresPour, controles, OPTIONS, optionsPour, optionsPantalon, optionsVeste, estimation, STATUTS, graine, num, supplement};
 })(typeof window !== 'undefined' ? window : globalThis);

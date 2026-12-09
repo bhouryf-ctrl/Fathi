@@ -206,7 +206,7 @@
       const t = q => T(p, q);
       o.push({k: 'poly', pts: p.cut.map(t), close: true, w: .5, fill: true});          // ligne de coupe
       o.push({k: 'poly', pts: p.o.pts.map(t), close: true, w: .3, dash: [.6, .3]});   // ligne de couture
-      for (const [n, seg] of Object.entries(p.ref)) { o.push({k: 'poly', pts: seg.map(t), w: .15, dash: [.25, .25], grey: true}); o.push({k: 'text', at: t(P(seg[1].x - 1, seg[1].y - .4)), s: .9, t: {crotch: 'enfourchure', seat: 'bassin', knee: 'genou'}[n], right: true, grey: true}); }
+      for (const [n, seg] of Object.entries(p.ref)) { o.push({k: 'poly', pts: seg.map(t), w: .15, dash: [.25, .25], grey: true}); o.push({k: 'text', at: t(P(seg[1].x - 1, seg[1].y - .4)), s: .9, t: {crotch: 'enfourchure', seat: 'bassin', knee: 'genou'}[n] || n, right: true, grey: true}); }
       for (const mk of p.marks) {
         if (mk.type === 'dart') o.push({k: 'poly', pts: mk.pts.map(t), w: .3});
         else if (mk.type === 'pleat') { const a = t(mk.a), b = t(mk.b); o.push({k: 'poly', pts: [a, P(a.x, a.y + 6)], w: .3}); o.push({k: 'poly', pts: [b, P(b.x, b.y + 6)], w: .3, dash: [.4, .3]}); o.push({k: 'text', at: P((a.x + b.x) / 2, a.y + 7.4), s: .8, t: 'pince', mid: true}); }
@@ -269,11 +269,12 @@
       t(1.5, 2.6, 20, cfg.titre || 'Patron de pantalon', true);
       t(1.5, 3.6, 11, cfg.client ? 'Client : ' + cfg.client : 'Patron sur mesure');
       let y = 5.2; const i = pat.input, c = pat.checks, f1 = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
-      const rowsTxt = [['Tour de taille', i.W + ' cm'], ['Tour de bassin', i.S + ' cm'], ['Longueur (taille au sol)', i.L + ' cm'], ['Entrejambe', i.I + ' cm'], ['Tour de cuisse', i.T ? i.T + ' cm' : '—'],
+      const rowsTxt = pat.resume ? pat.resume : [['Tour de taille', i.W + ' cm'], ['Tour de bassin', i.S + ' cm'], ['Longueur (taille au sol)', i.L + ' cm'], ['Entrejambe', i.I + ' cm'], ['Tour de cuisse', i.T ? i.T + ' cm' : '—'],
         ['Montant calculé', f1(c.montant) + ' cm'], ['Tour du bas', i.B + ' cm'], ['Ceinture', i.wb + ' cm'], ['Pinces', ['sans', 'une', 'deux'][i.np]], ['Revers', i.rev ? i.rev + ' cm' : 'sans'],
         ['Valeurs de couture', i.sm + ' cm (milieu dos 2,5 cm, bas ' + (i.rev ? 2 * i.rev + 4 : 4) + ' cm)'],
         ['Bassin du patron', f1(c.bassin) + ' cm (aisance ' + f1(c.aisanceBassin) + ' cm)'], ['Cuisse du patron', f1(c.cuisse) + ' cm' + (c.cuisseMesure ? ' (aisance ' + f1(c.aisanceCuisse) + ' cm)' : '')]];
-      for (const [a, b] of rowsTxt) { t(1.5, y, 9.5, a); t(8, y, 9.5, b, true); y += .62; }
+      if (rowsTxt.length > 16) y -= .1 * (rowsTxt.length - 16);
+      for (const [a, b] of rowsTxt) { t(1.5, y, 9.5, a); t(8, y, 9.5, b, true); y += rowsTxt.length > 16 ? .5 : .62; }
       y += .5;
       t(1.5, y, 11, 'Assemblage', true); y += .7;
       for (const line of ['Imprimez en taille réelle (échelle 100 %, sans « ajuster à la page »).', 'Vérifiez le carré de contrôle : il doit mesurer exactement 10 cm.',
@@ -549,7 +550,7 @@
     for (const pc of E) {
       const s = [], t = (x, y, size, str, bold) => s.push(`BT /${bold ? 'F2' : 'F1'} ${N(size)} Tf ${X(x)} ${Y(y)} Td (${pdfStr(str)}) Tj ET`);
       t(1.5, 2.2, 16, `${cfg.titre || 'Pantalon'} · ${pc.nom}`, true);
-      t(1.5, 3, 9.5, (cfg.client ? cfg.client + ' · ' : '') + 'cotes en centimètres, à reporter depuis le pli (vertical) et la taille (horizontal)');
+      t(1.5, 3, 9.5, (cfg.client ? cfg.client + ' · ' : '') + (cfg.repere || 'cotes en centimètres, à reporter depuis le pli (vertical) et la taille (horizontal)'));
       // schéma
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       pc.steps.forEach(st => st.els.forEach(e => (e.pts || [e.a, e.b, e.at]).forEach(p => { if (p) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); } })));
@@ -570,15 +571,18 @@
       // tableau
       let y = 4.6; const tx = 12.6;
       s.push('0 0 0 rg');
+      const dense = pc.cotes.length > 12; // beaucoup de cotes : tableau resserré
       for (const c of pc.cotes) {
-        t(tx, y, 12, c.l, true); t(tx + .7, y, 12, (Math.round(c.v * 10) / 10).toString().replace('.', ',') + ' cm', true); y += .5;
+        t(tx, y, dense ? 10 : 12, c.l, true); t(tx + .7, y, dense ? 10 : 12, (Math.round(c.v * 10) / 10).toString().replace('.', ',') + ' cm', true); y += dense ? .4 : .5;
         let line = '', lines = [];
-        for (const w of c.d.split(' ')) { if ((line + ' ' + w).length > 44) { lines.push(line); line = w; } else line = line ? line + ' ' + w : w; }
-        lines.push(line); for (const l of lines) { t(tx + .7, y, 8, l); y += .38; }
-        y += .35;
+        for (const w of c.d.split(' ')) { if ((line + ' ' + w).length > (dense ? 50 : 44)) { lines.push(line); line = w; } else line = line ? line + ' ' + w : w; }
+        lines.push(line); for (const l of lines) { t(tx + .7, y, dense ? 7 : 8, l); y += dense ? .32 : .38; }
+        y += dense ? .2 : .35;
       }
-      y += .3; t(tx, y, 9, 'Ordre du tracé', true); y += .5;
-      pc.steps.forEach((st, k) => { t(tx, y, 8, `${k + 1}. ${st.titre}`); y += .4; });
+      if (y + .8 + pc.steps.length * .4 < ph - 1.5) {
+        y += .3; t(tx, y, 9, 'Ordre du tracé', true); y += .5;
+        pc.steps.forEach((st, k) => { t(tx, y, 8, `${k + 1}. ${st.titre}`); y += .4; });
+      }
       t(1.5, ph - 1, 7.5, 'Patron de base : à valider par une toile avant la coupe du tissu.');
       pages.push(s.join('\n'));
     }
@@ -656,5 +660,5 @@
   }
 
   // version du gabarit : gardée avec chaque patron généré, pour réimprimer à l'identique
-  window.Patron = {version: 'pantalon-1', pantalon, svg, pdf, pdfRoll, pdfPlan, place, etapes, etapeSvg, fiche, bas: {build, pdfStr, textW, PT}};
+  window.Patron = {version: 'pantalon-1', _g: {P, lerp, dist, cubic, plen, outline, offset, layout, widthAt, between, cm}, pantalon, svg, pdf, pdfRoll, pdfPlan, place, etapes, etapeSvg, fiche, bas: {build, pdfStr, textW, PT}};
 })();
