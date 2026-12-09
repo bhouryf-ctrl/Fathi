@@ -59,7 +59,10 @@
     const tete = () => `<path d="M150 -36C138 -36 131 -26 131 -13C131 0 139 10 150 12C161 10 169 0 169 -13C169 -26 162 -36 150 -36Z" fill="url(#${id}m)" stroke="rgba(0,0,0,.15)" stroke-width=".7"/>
       <path d="M140 6L160 6L162 34L138 34Z" fill="url(#${id}m)"/><path d="M140 9Q150 14 160 9" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="3" filter="url(#${id}b)"/>`;
     const trait = (cmds, miroir, c = DETAIL, w = .9, extra = '') => `<path d="${d(cmds, miroir)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${extra}/>`;
-    const bouton = (x, y, r = 3.1) => `<circle cx="${x + .9}" cy="${y + 1.4}" r="${r}" fill="#000" opacity=".45" filter="url(#${id}b)"/><circle cx="${x}" cy="${y}" r="${r}" fill="#1c1a19"/><circle cx="${x - r * .3}" cy="${y - r * .3}" r="${r * .38}" fill="rgba(255,255,255,.35)"/>`;
+    const BTH = {'Bordeaux': '#a3243b', 'Moutarde': '#d9a51c', 'Blanche': '#f6f4ee'}[o.boutonniere] || '';
+    const SURP = o.surpiq === 'Visibles' ? 'rgba(255,255,255,.62)' : COUTURE, SURPW = o.surpiq === 'Visibles' ? 1.1 : .8;
+    const BTC = {'Corne brune': '#5a3a26', 'Nacre': '#ece8df', 'Métal doré': '#b8923a'}[o.btcouleur] || '#1c1a19';
+    const bouton = (x, y, r = 3.1) => `<circle cx="${x + .9}" cy="${y + 1.4}" r="${r}" fill="#000" opacity=".45" filter="url(#${id}b)"/><circle cx="${x}" cy="${y}" r="${r}" fill="${BTC}" stroke="rgba(0,0,0,.35)" stroke-width=".5"/><circle cx="${x - r * .3}" cy="${y - r * .3}" r="${r * .38}" fill="rgba(255,255,255,.35)"/>`;
     let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -44 300 446" role="img" aria-label="${(m && m.nom || 'Modèle').replace(/"/g, '')}" preserveAspectRatio="xMidYMid meet">${defs}
       <ellipse cx="150" cy="392" rx="78" ry="6" fill="rgba(0,0,0,.08)"/>`;
 
@@ -92,7 +95,9 @@
         // ceinture
         const ceint = ['M', 150 - w0, y0, 'L', 150, y0, 'L', 150, yc, 'L', 150 - w0 + .5, yc, 'Z'];
         s += tissuSur(ceint) + tissuSur(ceint, true) + trait(['M', 150 - w0 + 1, yc, 'L', 150 + w0 - 1, yc], false, LIGNE, 1.1);
-        if (dos) { s += trait(['M', 150, yc, 'L', 150, yc + 70], false, LIGNE, 1) + deux(['M', 150 - w0 + 14, yc + 22, 'L', 150 - 12, yc + 22], `stroke="${LIGNE}" stroke-width="2" fill="none" opacity=".7"`) + deux(['M', 150 - w0 + 16, yc + 18, 'L', 150 - 14, yc + 18], `stroke="${COUTURE}" stroke-width=".8" fill="none" stroke-dasharray="1.6 1.6"`);
+        if (dos) { const pa = o.parriere || 'Deux', pk = ['M', 150 - w0 + 14, yc + 22, 'L', 150 - 12, yc + 22], pb = ['M', 150 - w0 + 16, yc + 18, 'L', 150 - 14, yc + 18];
+          s += trait(['M', 150, yc, 'L', 150, yc + 70], false, LIGNE, 1);
+          [false, true].forEach(mi => { if (pa === 'Deux' || (pa === 'Une' && mi)) s += trait(pk, mi, LIGNE, 2) + trait(pb, mi, COUTURE, .8, 'stroke-dasharray="1.6 1.6"') + bouton(mi ? 300 - (150 - w0 / 2 - 1) : 150 - w0 / 2 - 1, yc + 16, 1.8); });
           if (o.ceinture !== 'Pattes de serrage') s += deux(['M', 148, y0 - 1, 'L', 152, y0 - 1, 'L', 152, yc + 3, 'L', 148, yc + 3, 'Z'], `fill="${remp}" stroke="${LIGNE}" stroke-width=".9"`);
           return s; }
         s += `<path d="M150 ${y0}L${150 + 9} ${y0}L${150 + 9} ${yc}L150 ${yc}" fill="none" stroke="${LIGNE}" stroke-width="1"/>` + bouton(154, (y0 + yc) / 2, 2.4);
@@ -129,7 +134,9 @@
       let s = tissuSur(m1, miroir) + `<path d="${d(m1, miroir)}" fill="url(#${id}v)" opacity=".8"/>`;
       s += pli(['M', 66, 146, 'Q', 76, 154, 88, 148], miroir) + pli(['M', 65, 158, 'Q', 74, 163, 86, 159], miroir, .28) + pli(['M', 62, 204, 'Q', 71, 208, 82, 204], miroir, .2);
       s += lumiere(['M', 70, 70, 'C', 68, 110, 66, 160, 63, 220], miroir, 3, .14);
-      for (let i = 0; i < 4; i++) s += `<circle cx="${r1(miroir ? 300 - (77 - i * .3) : 77 - i * .3)}" cy="${r1(226 - i * 5.2)}" r="1.7" fill="#1c1a19"/>`;
+      const nbm = o.manchebt === '3 boutons' ? 3 : 4, fonc = /fonctionnelles/.test(o.manchebt || '');
+      for (let i = 0; i < nbm; i++) { const x = r1(miroir ? 300 - (77 - i * .3) : 77 - i * .3), y = r1(226 - i * 5.2); if (fonc) s += `<path d="M${x - 3.6} ${y}L${x + 1} ${y}" stroke="${BTH || 'rgba(0,0,0,.5)'}" stroke-width="1.3"/>`; s += `<circle cx="${x}" cy="${y}" r="1.7" fill="${BTC}" stroke="rgba(0,0,0,.3)" stroke-width=".4"/>`; }
+      if (dos && o.coudieres && o.coudieres !== 'Sans') s += `<ellipse cx="${miroir ? 300 - 72 : 72}" cy="148" rx="7.5" ry="15" fill="${o.coudieres === 'Daim gris' ? '#77767a' : '#7a5a3c'}" stroke="rgba(0,0,0,.35)" stroke-width=".8" transform="rotate(${miroir ? 4 : -4} ${miroir ? 300 - 72 : 72} 148)"/><ellipse cx="${miroir ? 300 - 72 : 72}" cy="148" rx="6" ry="13.4" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".6" stroke-dasharray="1.4 1.4"/>`;
       s += `<path d="${d(['M', 58, 232, 'L', 83, 235, 'L', 82.6, 238, 'L', 58.2, 235.4, 'Z'], miroir)}" fill="url(#${id}c)" stroke="rgba(0,0,0,.25)" stroke-width=".6"/>`;
       return s;
     }
@@ -143,30 +150,34 @@
       } else {
         const pointe = rev2 === 'En pointe';
         const col = ['M', 136, 30, 'C', 129, 32, 123, 40, 120, 50, 'L', pointe ? 122 : 120, pointe ? 61 : 60, 'L', gx, 66, 'L', 134, 40, 'Z'];
-        const lap = pointe ? ['M', gx, 66, 'L', 105, 54, 'C', 105, 62, 106, 70, 109, 78, 'C', 118, 104, 134, (yb + 66) / 2 + 26, xb, yb, 'Z']
-          : ['M', gx, 66, 'L', 117, 65, 'L', 108, 69, 'C', 111, 92, 130, (yb + 66) / 2 + 24, xb, yb, 'Z'];
+        const k = {'Étroit': 5, 'Large': -6}[o.lrevers] || 0;
+        const lap = pointe ? ['M', gx, 66, 'L', 105 + k, 54, 'C', 105 + k, 62, 106 + k, 70, 109 + k, 78, 'C', 118 + k * .6, 104, 134, (yb + 66) / 2 + 26, xb, yb, 'Z']
+          : ['M', gx, 66, 'L', 117 + k * .4, 65, 'L', 108 + k, 69, 'C', 111 + k, 92, 130 + k * .4, (yb + 66) / 2 + 24, xb, yb, 'Z'];
         s += `<path d="${d(lap, miroir)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="3.2" filter="url(#${id}b)" transform="translate(${miroir ? -1.4 : 1.4} 2)"/>`;
         s += tissuSur(lap, miroir) + `<path d="${d(lap, miroir)}" fill="#fff" opacity=".05"/>` + tissuSur(col, miroir);
         if (smoking) s += `<path d="${d(lap, miroir)}" fill="url(#${id}s)" stroke="${LIGNE}" stroke-width="1.1"/>`;
         // surpiqûre du revers
-        s += trait(pointe ? ['M', 107, 56, 'C', 107, 64, 109, 72, 112, 79, 'C', 120, 102, 134, (yb + 66) / 2 + 24, xb - 3, yb - 4] : ['M', 111, 71, 'C', 114, 92, 131, (yb + 66) / 2 + 22, xb - 3, yb - 4], miroir, COUTURE, .8, 'stroke-dasharray="1.6 1.6"');
+        s += trait(pointe ? ['M', 107 + k, 56, 'C', 107 + k, 64, 109 + k, 72, 112 + k, 79, 'C', 120 + k * .6, 102, 134, (yb + 66) / 2 + 24, xb - 3, yb - 4] : ['M', 111 + k, 71, 'C', 114 + k, 92, 131 + k * .4, (yb + 66) / 2 + 22, xb - 3, yb - 4], miroir, SURP, SURPW, 'stroke-dasharray="1.6 1.6"');
+        if (miroir && !smoking) s += `<path d="M${300 - (114 + k)} 84L${300 - (121 + k)} 81" stroke="${BTH || 'rgba(0,0,0,.35)'}" stroke-width="${BTH ? 1.8 : 1}" stroke-linecap="round"/>`;
       }
       return s;
     }
     function poches() {
       let s = '';
       const yp = 200;
+      const poit = o.ppoitrine || (plaq ? 'Plaquée' : 'Passepoilée');
+      if (o.pticket === 'Avec') s += `<path d="M104 ${yp - 22}L128 ${yp - 23}L128.4 ${yp - 15}L104.3 ${yp - 14}Z" fill="${remp}" stroke="${LIGNE}" stroke-width=".9"/>`;
       if (plaq) {
         s += deux(['M', 98, yp - 6, 'L', 132, yp - 8, 'L', 133, yp + 24, 'Q', 133, yp + 30, 127, yp + 30, 'L', 103, yp + 31, 'Q', 97, yp + 31, 97, yp + 25, 'Z'], `fill="${remp}" stroke="${LIGNE}" stroke-width="1"`);
         s += trait(['M', 100, yp - 3, 'L', 130, yp - 5], false, COUTURE, .8, 'stroke-dasharray="1.6 1.6"') + trait(['M', 100, yp - 3, 'L', 130, yp - 5], true, COUTURE, .8, 'stroke-dasharray="1.6 1.6"');
-        s += `<path d="M${300 - 120} 98L${300 - 98} 97L${300 - 97.5} 120Q${300 - 97.5} 124 ${300 - 102} 124L${300 - 116} 124Q${300 - 120} 124 ${300 - 120} 120Z" fill="${remp}" stroke="${LIGNE}" stroke-width="1"/>`;
       } else {
         if (rabat) s += deux(['M', 99, yp - 2, 'L', 133, yp - 4, 'L', 133.5, yp + 9, 'Q', 133.5, yp + 12, 130, yp + 12, 'L', 102, yp + 13, 'Q', 99, yp + 13, 99, yp + 10, 'Z'], `fill="${remp}" stroke="${LIGNE}" stroke-width="1"`);
         s += deux(['M', 99, yp - 2, 'L', 133, yp - 4], `stroke="${LIGNE}" stroke-width="2.2" fill="none" opacity=".65"`);
-        s += `<path d="M${300 - 120} 101L${300 - 99} 99L${300 - 99} 103L${300 - 120} 105Z" fill="${remp}" stroke="${LIGNE}" stroke-width=".9"/>`;
       }
+      if (poit === 'Plaquée') s += `<path d="M${300 - 120} 98L${300 - 98} 97L${300 - 97.5} 120Q${300 - 97.5} 124 ${300 - 102} 124L${300 - 116} 124Q${300 - 120} 124 ${300 - 120} 120Z" fill="${remp}" stroke="${LIGNE}" stroke-width="1"/>`;
+      else if (poit === 'Passepoilée') s += `<path d="M${300 - 120} 101L${300 - 99} 99L${300 - 99} 103L${300 - 120} 105Z" fill="${remp}" stroke="${LIGNE}" stroke-width=".9"/>`;
       // pochette pour les modèles de cérémonie
-      if (m && (m.occasions || []).includes('Cérémonie') && !plaq) s += `<path d="M${300 - 117} 101L${300 - 113} 92L${300 - 109} 99L${300 - 105} 91L${300 - 101} 100Z" fill="#f3f1ec" stroke="rgba(0,0,0,.25)" stroke-width=".6"/>`;
+      if (m && (m.occasions || []).includes('Cérémonie') && poit !== 'Plaquée' && poit !== 'Sans') s += `<path d="M${300 - 117} 101L${300 - 113} 92L${300 - 109} 99L${300 - 105} 91L${300 - 101} 100Z" fill="#f3f1ec" stroke="rgba(0,0,0,.25)" stroke-width=".6"/>`;
       return s;
     }
     function chemise(yv, avecGilet) {
@@ -237,6 +248,9 @@
       out += ombre(['M', 86, 104, 'C', 92, 140, 94, 170, 92, 200], false, 3, .35) + ombre(['M', 86, 104, 'C', 92, 140, 94, 170, 92, 200], true, 3, .35);
       if (!croise) { const yl = S + (nb - 1) * 24; out += pli(['M', 147, yl + 2, 'Q', 130, yl - 4, 112, yl - 16], false, .2) + pli(['M', 153, yl + 2, 'Q', 170, yl - 4, 188, yl - 16], false, .2); }
       out += lumiere(['M', 100, 70, 'C', 104, 100, 108, 140, 106, 180], false, 6, .1);
+      const DBL = {'Bordeaux': '#7d1d2e', 'Moutarde': '#c99a1e', 'Bleu nuit': '#1e2a4a', 'Gris perle': '#c9c8c4', 'Paisley': '#4b2d5e'}[o.doublure];
+      if (DBL && !croise) { const y1 = S + (nb - 1) * 24 + 8; out += trait(['M', 150.5, y1, 'C', 150.5, 214, 147, 242, 139, 255], false, DBL, 2.6) + trait(['M', 150.5, y1, 'C', 150.5, 214, 147, 242, 139, 255], true, DBL, 2.6); }
+      if (o.surpiq === 'Visibles' && !croise) out += trait(['M', 147, S + (nb - 1) * 24 + 8, 'C', 147, 214, 144, 240, 136, 252], false, SURP, SURPW, 'stroke-dasharray="1.6 1.6"') + trait(['M', 147, S + (nb - 1) * 24 + 8, 'C', 147, 214, 144, 240, 136, 252], true, SURP, SURPW, 'stroke-dasharray="1.6 1.6"');
       out += poches();
       // boutons
       if (croise) [0, 1, 2].forEach(i => { out += bouton(136, S + i * 24) + bouton(164, S + i * 24); });

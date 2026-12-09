@@ -46,9 +46,10 @@
     const metres = Math.round(detail.reduce((s, x) => s + x.m, 0) * 10) / 10;
     return {metres, detail, plan, patron};
   }
-  function prix(metres, tissu, modele, at = S.d.atelier) {
-    const t = Math.round(metres * (tissu ? +tissu.prixVente || 0 : 0)), f = +(modele && modele.facon) || 0;
-    return {tissu: t, facon: f, total: t + f, client: at.prixClient === 'tissu' ? t : t + f};
+  // options payantes (boutonnières fonctionnelles, coudières, monogramme…) : ajoutées à la façon
+  function prix(metres, tissu, modele, at = S.d.atelier, opts = null) {
+    const t = Math.round(metres * (tissu ? +tissu.prixVente || 0 : 0)), o = C.supplement(opts || {}), f = (+(modele && modele.facon) || 0) + o;
+    return {tissu: t, facon: f, options: o, total: t + f, client: at.prixClient === 'tissu' ? t + o : t + f};
   }
   root.Calcul = {contexte, mesuresOk, patronPantalon, metrage, prix};
 })(typeof window !== 'undefined' ? window : globalThis);

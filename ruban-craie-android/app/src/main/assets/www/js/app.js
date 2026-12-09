@@ -35,7 +35,7 @@
     accueil: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-4 3.4-6 6.5-6s5.7 2 6.5 6"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c2 .8 3.2 2.8 3.5 6"/>',
     magazine: '<path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1z"/><path d="M21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z"/>', stock: '<rect x="3" y="9" width="18" height="11" rx="1"/><ellipse cx="7" cy="9" rx="3" ry="5"/><path d="M7 4h11a3 5 0 0 1 0 10"/>',
     reglages: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
-    sms: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>', oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', tissu: '<path d="M4 4h16v16H4z"/><path d="M4 10l6-6M4 16L16 4M8 20 20 8M14 20l6-6"/>', ciseaux: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.5 20 17M8.5 16.5 20 7"/>', pinceau: '<path d="M20 3c-4 2-9 7-11 10l2 2c3-2 8-7 10-11z"/><path d="M9 13c-2 0-4 1.5-4 4 0 1.5-1 2.5-2 3 3 .5 7-.5 8-4z"/>', agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', plus: '<path d="M12 5v14M5 12h14"/>', menu: '<path d="M3 7h18M3 12h18M3 17h18"/>', silh: '<circle cx="12" cy="4.5" r="2"/><path d="M6 9h12M12 9v6M12 15l-3 6M12 15l3 6"/>', cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'}[n] || '');
+    sms: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>', oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', tissu: '<path d="M4 4h16v16H4z"/><path d="M4 10l6-6M4 16L16 4M8 20 20 8M14 20l6-6"/>', ciseaux: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.5 20 17M8.5 16.5 20 7"/>', pinceau: '<path d="M20 3c-4 2-9 7-11 10l2 2c3-2 8-7 10-11z"/><path d="M9 13c-2 0-4 1.5-4 4 0 1.5-1 2.5-2 3 3 .5 7-.5 8-4z"/>', agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', plus: '<path d="M12 5v14M5 12h14"/>', poche: '<path d="M5 6h14v8a7 7 0 0 1-14 0z"/><path d="M5 9h14"/>', menu: '<path d="M3 7h18M3 12h18M3 17h18"/>', silh: '<circle cx="12" cy="4.5" r="2"/><path d="M6 9h12M12 9v6M12 15l-3 6M12 15l3 6"/>', cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'}[n] || '');
   const svgI = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${icone(n)}</svg>`;
 
   // ---------- sortie des PDF (pont Android ou téléchargement) ----------
@@ -161,7 +161,7 @@
     return [{coupé: 'Passer à l\'essayage', essayage: 'Marquer terminé', terminé: 'Marquer livré'}[c.statut] || 'Ouvrir', `#/cmd/${id}/coupe`];
   }
   const ETAPE_ATELIER = {'brouillon': 'Mesures', 'mesures prises': 'Tissu', 'tissu réservé': 'Patron', 'patron imprimé': 'Coupe', 'coupé': 'Essayage', 'essayage': 'Essayage', 'terminé': 'À livrer'};
-  function prixCmd(c) { try { const ctx = K.contexte(c), t = tissu(c.tissu); if (!t || !ctx.modele) return 0; return K.prix(c.metrageRetenu || K.metrage(ctx, t).metres, t, ctx.modele).client || 0; } catch (e) { return 0; } }
+  function prixCmd(c) { try { const ctx = K.contexte(c), t = tissu(c.tissu); if (!t || !ctx.modele) return 0; return K.prix(c.metrageRetenu || K.metrage(ctx, t).metres, t, ctx.modele, D.atelier, c.options).client || 0; } catch (e) { return 0; } }
   function vAccueil() {
     const actives = D.commandes.filter(c => !['livré', 'annulée'].includes(c.statut)).sort((a, b) => (b.modifie || b.cree).localeCompare(a.modifie || a.cree));
     const alertes = D.tissus.filter(t => S.stockTissu(t.id).dispo < (+t.seuil || 0));
@@ -300,8 +300,11 @@
         <p class="folio">${ui.mag + 1} / ${list.length}</p>` : '<div class="empty">Aucun modèle pour ces filtres.</div>'}</div>`;
   }
   // ---------- E3 Configurateur du modèle : options à gauche, dessin au centre, prix et suite à droite ----------
-  const GLOSS = {revers: 'Le rabat du col de la veste : cranté (classique), en pointe (habillé), châle (arrondi, soirée).', boutons: 'Nombre de boutons sur le devant de la veste.', poches: 'Passepoilée : poche fine en fente ; à rabat : couverte d\'un rabat ; plaquée : cousue dessus, plus décontractée.', fentes: 'Ouverture au bas du dos de la veste, pour l\'aisance en marchant et assis.', pinces: 'Plis cousus à la taille du pantalon qui donnent de l\'ampleur aux hanches.', ceinture: 'Finition de la taille du pantalon : passants pour ceinture ou pattes de serrage (réglage sans ceinture).', gboutons: 'Nombre de boutons du gilet.', gdos: 'Le dos du gilet, caché sous la veste : doublure satinée (léger) ou même tissu que le devant.', ppoches: 'Italiennes : en biais sur le côté ; droites : dans la couture de côté.', bas: 'Le revers est un repli de tissu au bas de la jambe, plus classique.'};
-  const STYLE_K = ['revers', 'boutons', 'gboutons', 'pinces', 'ceinture'];
+  const GLOSS = {revers: 'Le rabat du col de la veste : cranté (classique), en pointe (habillé), châle (arrondi, soirée).', boutons: 'Nombre de boutons sur le devant de la veste.', poches: 'Passepoilée : poche fine en fente ; à rabat : couverte d\'un rabat ; plaquée : cousue dessus, plus décontractée.', fentes: 'Ouverture au bas du dos de la veste, pour l\'aisance en marchant et assis.', pinces: 'Plis cousus à la taille du pantalon qui donnent de l\'ampleur aux hanches.', ceinture: 'Finition de la taille du pantalon : passants pour ceinture ou pattes de serrage (réglage sans ceinture).', gboutons: 'Nombre de boutons du gilet.', lrevers: 'Revers étroit : allure moderne et ajustée ; large : plus classique et affirmé.', epaules: 'Structurées : épaulette, carrure nette ; naturelles : épaulette fine, plus souple ; sans épaulette : veste très décontractée.', ppoitrine: 'La petite poche en haut à gauche, où l\'on glisse la pochette.', pticket: 'Petite poche supplémentaire au-dessus de la poche droite, héritée des vestes d\'équitation.', manchebt: 'Boutonnières fonctionnelles : les boutons de manche s\'ouvrent vraiment, signe d\'une veste sur mesure.', btcouleur: 'Matière et couleur des boutons de la veste.', boutonniere: 'Le fil de la boutonnière du revers gauche ; en couleur, c\'est une signature discrète.', surpiqures: '', surpiq: 'Couture apparente le long des revers et du devant : discrète (habillé) ou visible (plus décontracté).', coudieres: 'Pièces de daim cousues aux coudes : style tweed et campagne.', doublure: 'Le tissu intérieur de la veste. Assortie : même ton que le tissu ; en couleur, elle se voit quand la veste s\'ouvre.', monogramme: 'Vos initiales brodées à l\'intérieur de la veste.', parriere: 'Poches passepoilées au dos du pantalon, avec bouton.', gdos: 'Le dos du gilet, caché sous la veste : doublure satinée (léger) ou même tissu que le devant.', ppoches: 'Italiennes : en biais sur le côté ; droites : dans la couture de côté.', bas: 'Le revers est un repli de tissu au bas de la jambe, plus classique.'};
+  const ONGLETS = {style: ['revers', 'lrevers', 'boutons', 'epaules', 'gboutons', 'pinces', 'ceinture'], extras: ['poches', 'ppoitrine', 'pticket', 'fentes', 'ppoches', 'parriere', 'bas', 'gdos'], details: ['btcouleur', 'manchebt', 'boutonniere', 'surpiq', 'coudieres', 'doublure', 'monogramme']};
+  const STYLE_K = ONGLETS.style;
+  const SANS_VIG = ['epaules', 'monogramme', 'lrevers_'];
+  const VUE_DOS = ['fentes', 'gdos', 'coudieres', 'parriere'];
   const CROQUIS = {couleur: 'Blanc', motif: 'uni'}; // tissu blanc : les vignettes ressemblent à des croquis
   const CADRE = {v: '58 -6 184 250', g: '78 30 144 190', p: '62 196 176 210'}; // vignette recadrée sur la pièce concernée
   const vignette = (m, opts, pc, dos) => window.Dessin ? window.Dessin.svg(m, opts, CROQUIS, {dos}).replace(/ filter="url\(#[^)]*\)"/g, '').replace('viewBox="0 -44 300 446"', `viewBox="${dos ? (pc === 'g' ? '78 20 144 240' : '64 120 172 160') : CADRE[pc] || '0 -44 300 446'}"`) : '';
@@ -313,34 +316,35 @@
   // Même calcul que le récapitulatif (métrage selon les mesures connues) ; sans tissu : le moins cher des tissus proposés.
   function prixDepuis(m, t, cmd) {
     if (!t) { const ps = D.tissus.map(x => prixDepuis(m, x, cmd)).filter(Boolean); return ps.length ? Math.min(...ps) : null; }
-    try { const c = {...(cmd || {}), modele: m.id, tissu: t.id, options: (cmd && cmd.options) || {}}; return K.prix(K.metrage(K.contexte(c), t).metres, t, m).client; } catch (e) { return null; }
+    try { const c = {...(cmd || {}), modele: m.id, tissu: t.id, options: (cmd && cmd.options) || {}}; return K.prix(K.metrage(K.contexte(c), t).metres, t, m, D.atelier, c.options).client; } catch (e) { return null; }
   }
   function vModele(id, cmdId) {
     const m = modele(id); if (!m) return '<div class="band"><div class="empty">Modèle introuvable.</div></div>';
     const type = C.TYPES.find(t => t.id === m.type), cmd = cmdId && S.get('commandes', cmdId);
     const {opts, tissu: t} = cfgEtat(m, cmd), tab = ui.cfgTab || 'style';
-    const groupes = C.optionsPour(type.pc).filter(o => (tab === 'style') === STYLE_K.includes(o.k));
+    const groupes = C.optionsPour(type.pc).filter(o => (ONGLETS[tab] || []).includes(o.k)).sort((a, b) => ONGLETS[tab].indexOf(a.k) - ONGLETS[tab].indexOf(b.k));
     let panneau;
     if (tab === 'tissu') {
       const q = (ui.cfgQ || '').toLowerCase(), list = D.tissus.filter(x => !q || (x.nom + ' ' + x.composition + ' ' + x.motif + ' ' + (x.couleur || '')).toLowerCase().includes(q))
         .sort((a, b) => ((m.conseilles || []).includes(b.id) - (m.conseilles || []).includes(a.id)) || a.nom.localeCompare(b.nom));
       panneau = `<input class="search" id="cfgQ" placeholder="Rechercher un tissu…" value="${esc(ui.cfgQ || '')}" aria-label="Rechercher un tissu"><p class="cfgn">${list.length} / ${D.tissus.length}</p>
         <div class="cfgtis">${list.map(x => `<button class="${t && t.id === x.id ? 'on' : ''}" data-act="cfgTissu" data-id="${esc(x.id)}" data-m="${esc(m.id)}" data-cmd="${esc(cmdId || '')}"><span class="sw" style="${swatch(x)}"></span><span class="cfgl"><b>${esc(x.nom)}</b>${ui.pres ? '' : `<i>${money(x.prixVente)}/m</i>`}</span><small>${esc(x.composition)} · ${esc(x.motif)}</small></button>`).join('') || '<div class="empty">Aucun tissu.</div>'}</div>`;
-    } else panneau = groupes.length ? groupes.map(o => `<h3>${esc(o.n)}${GLOSS[o.k] ? `<button class="aide" data-act="aide" data-k="${o.k}" aria-label="Explication">?</button>` : ''}</h3>${ui.aide === o.k ? `<p class="aidet">${esc(GLOSS[o.k])}</p>` : ''}<div class="cfgo">${o.v.map(v => { const sel = (opts[o.k] || o.v[0]) === v;
-        return `<button class="${sel ? 'on' : ''}" data-act="cfgOpt" data-m="${esc(m.id)}" data-cmd="${esc(cmdId || '')}" data-k="${o.k}" data-v="${esc(v)}" aria-pressed="${sel}"><span class="vg">${vignette(m, {...opts, [o.k]: v}, o.pc, ['fentes', 'gdos'].includes(o.k))}</span><span>${esc(v)}</span></button>`; }).join('')}</div>`).join('')
+    } else panneau = groupes.length ? groupes.map(o => `<h3>${esc(o.n)}${GLOSS[o.k] ? `<button class="aide" data-act="aide" data-k="${o.k}" aria-label="Explication">?</button>` : ''}</h3>${ui.aide === o.k ? `<p class="aidet">${esc(GLOSS[o.k])}</p>` : ''}<div class="cfgo ${o.couleur ? 'coul' : ''} ${SANS_VIG.includes(o.k) ? 'txt' : ''}">${o.v.map(v => { const sel = (opts[o.k] || o.v[0]) === v, px = (o.px || {})[v], cc = (o.c || {})[v];
+        const vis = SANS_VIG.includes(o.k) ? '' : o.couleur ? `<span class="pastille ${cc ? '' : 'vide'} ${cc === 'paisley' ? 'paisley' : ''}" style="${cc && cc !== 'paisley' ? 'background:' + cc : ''}"></span>` : `<span class="vg">${vignette(m, {...opts, [o.k]: v}, o.pc, VUE_DOS.includes(o.k))}</span>`;
+        return `<button class="${sel ? 'on' : ''}" data-act="cfgOpt" data-m="${esc(m.id)}" data-cmd="${esc(cmdId || '')}" data-k="${o.k}" data-v="${esc(v)}" aria-pressed="${sel}">${vis}<span>${esc(v)}${px ? ` <em class="sup">+${money(px)}</em>` : ''}</span></button>`; }).join('')}</div>${o.k === 'monogramme' && opts.monogramme === 'Avec' && cmd ? `<label class="mono">Initiales brodées<input data-cf="monogramme" data-id="${esc(cmd.id)}" maxlength="4" value="${esc(cmd.monogramme || '')}" placeholder="J.D."></label>` : ''}`).join('')
       : '<div class="empty">Pas d\'option ici pour ce modèle.</div>';
-    const pr = prixDepuis(m, t, cmd);
+    const pr = prixDepuis(m, t, {...(cmd || {}), options: opts});
     const suivant = cmd ? `<button class="btn p big cfgnext" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="${esc(cmdId)}">Suivant ›</button>`
       : `<button class="btn p big cfgnext" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="">Choisir ›</button>`;
     return `<div class="cfg">
       <aside class="cfgp">${panneau}</aside>
-      <nav class="cfgt" aria-label="Personnaliser">${[['tissu', 'Tissu', 'tissu'], ['style', 'Style', 'ciseaux'], ['extras', 'Finitions', 'pinceau']].map(([k, n, ic]) => `<button class="${tab === k ? 'on' : ''}" data-act="cfgTab" data-v="${k}">${svgI(ic)}<span>${n}</span></button>`).join('')}</nav>
+      <nav class="cfgt" aria-label="Personnaliser">${[['tissu', 'Tissu', 'tissu'], ['style', 'Style', 'ciseaux'], ['extras', 'Poches', 'poche'], ['details', 'Détails', 'pinceau']].map(([k, n, ic]) => `<button class="${tab === k ? 'on' : ''}" data-act="cfgTab" data-v="${k}">${svgI(ic)}<span>${n}</span></button>`).join('')}</nav>
       <div class="cfgv">${dessin(m, opts, t, 'cfgd', !!ui.cfgDos)}<div class="cfgface" role="group" aria-label="Vue"><button class="${ui.cfgDos ? '' : 'on'}" data-act="cfgDos" data-v="">Face</button><button class="${ui.cfgDos ? 'on' : ''}" data-act="cfgDos" data-v="1">Dos</button></div>${pr ? `<span class="cfgbadge">${t ? '' : 'dès '}${money(pr)}</span>` : ''}
         <a class="cfgback" href="#/magazine${cmd ? '/' + esc(cmd.id) : ''}" aria-label="Retour au magazine">‹</a></div>
       <div class="cfgi"><p class="kick">${esc(type?.n || '')} · ${esc(m.coupe)}</p><h1>${esc(m.nom)}</h1>
         ${pr ? `<p class="cfgprix"><small>${t ? 'Prix indicatif' : 'À partir de'}</small>${money(pr)}</p><p class="cfgdel">Prêt en ${D.atelier.delai || 4} semaines environ · ${D.atelier.essayages ?? 2} essayages</p>` : ''}
         ${suivant}
-        <p class="cfgdesc">${esc(m.description)}</p>
+        ${(() => { const def = defautsOptions(m), ch = C.optionsPour(type.pc).filter(o => opts[o.k] && opts[o.k] !== def[o.k]); return ch.length ? `<div class="cfgchoix"><b>Vos choix</b>${ch.map(o => `<span>${esc(o.n.replace(/ \(.*\)/, ''))} : ${esc(opts[o.k])}</span>`).join('')}</div>` : `<p class="cfgdesc">${esc(m.description)}</p>`; })()}
         ${t ? `<p class="cfgsel"><span class="sw sm" style="${swatch(t)}"></span>${esc(t.nom)}</p>` : `<button class="link" data-act="cfgTab" data-v="tissu">Choisir le tissu</button>`}
         ${cmd && client(cmd.client) && !ui.pres ? `<p class="small">Pour ${esc(client(cmd.client).nom)} · ${esc(cmd.id)}</p>` : ''}</div></div>`;
   }
@@ -555,7 +559,7 @@
   }
   function bonPdf(c, fiche) {
     const ctx = K.contexte(c), m = ctx.modele, t = tissu(c.tissu), cl = client(c.client), opts = C.optionsPour(ctx.pcs);
-    const pr = t && m ? K.prix(c.metrageRetenu || K.metrage(ctx, t).metres, t, m) : {client: 0}, prix = c.prixConvenu || pr.client;
+    const pr = t && m ? K.prix(c.metrageRetenu || K.metrage(ctx, t).metres, t, m, D.atelier, c.options) : {client: 0}, prix = c.prixConvenu || pr.client;
     const ac = c.acompte ?? Math.round(prix * (D.atelier.acompteTaux ?? 30) / 100), liv = c.livraison || ajoutJours(aujourdhui(), 7 * (D.atelier.delai || 4)), ess = D.atelier.essayages ?? 2;
     return pdfA4(d => {
       enteteA4(d, fiche ? 'FICHE DE TRAVAIL' : 'BON DE COMMANDE', c);
@@ -566,7 +570,7 @@
       y += 2.1; d.l(1.6, y - .5, 19.4, y - .5);
       sect('Article'); d.t(1.6, y, 13, m ? m.nom : 'Modèle à choisir', {bold: true}); d.t(1.6, y + .55, 9.5, [C.TYPES.find(x => x.id === m?.type)?.n, m?.coupe].filter(Boolean).join(' · '), {grey: true});
       y += 1.3;
-      opts.forEach((o, i) => { const col = i % 2, yy = y + Math.floor(i / 2) * .5; d.t(1.6 + col * 9, yy, 9.5, o.n, {grey: true}); d.t(6 + col * 9, yy, 9.5, c.options?.[o.k] || o.v[0], {bold: true}); });
+      opts.forEach((o, i) => { const col = i % 2, yy = y + Math.floor(i / 2) * .5; d.t(1.6 + col * 9, yy, 9.5, o.n, {grey: true}); d.t(6 + col * 9, yy, 9.5, (o.k === 'monogramme' && c.monogramme && c.options?.monogramme === 'Avec' ? 'Avec : ' + c.monogramme : c.options?.[o.k] || o.v[0]), {bold: true}); });
       y += Math.ceil(opts.length / 2) * .5 + .3;
       d.t(1.6, y, 9.5, 'Tissu', {grey: true}); d.t(6, y, 9.5, t ? `${t.nom}${t.composition ? ' · ' + t.composition : ''}` : '—', {bold: true});
       if (fiche) { y += .5; d.t(1.6, y, 9.5, 'Métrage retenu', {grey: true}); d.t(6, y, 9.5, (c.metrageRetenu ? f1(c.metrageRetenu) + ' m' : '—') + (c.rouleau ? ' · rouleau ' + c.rouleau : ''), {bold: true}); }
@@ -620,7 +624,7 @@
   function vRecap(c) {
     const ctx = K.contexte(c), m = ctx.modele, t = tissu(c.tissu);
     if (!t) return '<div class="empty">Choisissez d\'abord un tissu.</div>';
-    const b = K.metrage(ctx, t), pr = K.prix(c.metrageRetenu || b.metres, t, m), valide = c.statut !== 'brouillon' && c.statut !== 'mesures prises';
+    const b = K.metrage(ctx, t), pr = K.prix(c.metrageRetenu || b.metres, t, m, D.atelier, c.options), valide = c.statut !== 'brouillon' && c.statut !== 'mesures prises';
     const opts = C.optionsPour(ctx.pcs);
     return `<div class="recap">${dessin(m, c.options, t)}<div>
       <h2>${esc(m.nom)}</h2>
@@ -920,7 +924,7 @@
     nouvelleCommande: () => { ui.tiroir = false; modalChoixClient(''); },
     homeF: e => { ui.homeF = e.dataset.v; render(); },
     cfgTab: e => { ui.cfgTab = e.dataset.v; render(); const p = document.querySelector('.cfgp'); if (p) p.scrollTop = 0; },
-    cfgOpt: e => { if (['fentes', 'gdos'].includes(e.dataset.k)) ui.cfgDos = true; else if (['revers', 'boutons', 'poches', 'gboutons'].includes(e.dataset.k)) ui.cfgDos = false; const m = modele(e.dataset.m), c = e.dataset.cmd && S.get('commandes', e.dataset.cmd);
+    cfgOpt: e => { if (VUE_DOS.includes(e.dataset.k)) ui.cfgDos = true; else if (['revers', 'boutons', 'poches', 'gboutons'].includes(e.dataset.k)) ui.cfgDos = false; const m = modele(e.dataset.m), c = e.dataset.cmd && S.get('commandes', e.dataset.cmd);
       if (c) { if (c.modele !== m.id) S.maj('commandes', c.id, {modele: m.id, options: defautsOptions(m)}); S.maj('commandes', c.id, {options: {...c.options, [e.dataset.k]: e.dataset.v}}); }
       else cfgEtat(m).opts[e.dataset.k] = e.dataset.v;
       const y = document.querySelector('.cfgp')?.scrollTop; render(); const p = document.querySelector('.cfgp'); if (p && y) p.scrollTop = y; },
@@ -973,12 +977,12 @@
       const t = tissu(c.tissu), b = K.metrage(ctx0, t), m = c.metrageRetenu || b.metres;
       const rl = S.rouleauPour(t.id, m); if (!rl) { toast('Stock insuffisant pour ' + f1(m) + ' m : choisissez un autre tissu.'); return; }
       try { S.reserver(c, rl.id, m); } catch (x) { toast(x.message); return; }
-      const pr = K.prix(m, t, modele(c.modele));
+      const pr = K.prix(m, t, modele(c.modele), D.atelier, c.options);
       S.maj('commandes', c.id, {metrageCalc: b.metres, metrageRetenu: m, prix: pr, prixConvenu: c.prixConvenu || pr.client, acompte: c.acompte ?? Math.round((c.prixConvenu || pr.client) * (D.atelier.acompteTaux ?? 30) / 100), livraison: c.livraison || ajoutJours(aujourdhui(), 7 * (D.atelier.delai || 4)), valide: new Date().toISOString()}); statut(c, 'tissu réservé');
       toast(ui.pres ? 'Commande validée. Merci !' : `Commande validée : ${f1(m)} m réservés sur le rouleau ${rl.id}.`); render(); },
     retenir: e => { const c = S.get('commandes', e.dataset.id), v = num($('retenu').value), r = $('rouleau').value; if (!v) { toast('Métrage retenu invalide.'); return; }
       try { if (c.statut !== 'brouillon' && c.statut !== 'mesures prises') S.reserver(c, r, v); } catch (x) { toast(x.message); render(); return; }
-      S.maj('commandes', c.id, {metrageRetenu: v, prix: K.prix(v, tissu(c.tissu), modele(c.modele))}); toast('Métrage retenu : ' + f1(v) + ' m.'); render(); },
+      S.maj('commandes', c.id, {metrageRetenu: v, prix: K.prix(v, tissu(c.tissu), modele(c.modele), D.atelier, c.options)}); toast('Métrage retenu : ' + f1(v) + ' m.'); render(); },
     pdfBon: e => { const c = S.get('commandes', e.dataset.id); toast(sortie(bonPdf(c, false), 'Bon de commande ' + c.id, 'partager', 'A4')); },
     pdfFiche: e => { const c = S.get('commandes', e.dataset.id); toast(sortie(bonPdf(c, true), 'Fiche de travail ' + c.id, 'imprimer', 'A4')); },
     cfgDos: e => { ui.cfgDos = !!e.dataset.v; render(); },

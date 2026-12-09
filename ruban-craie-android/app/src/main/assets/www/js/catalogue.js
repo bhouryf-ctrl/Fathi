@@ -77,8 +77,22 @@
     {k: 'pinces', pc: 'p', n: 'Pinces', v: ['Sans pince', 'Une pince', 'Deux pinces']},
     {k: 'ppoches', pc: 'p', n: 'Poches du pantalon', v: ['Italiennes', 'Droites']},
     {k: 'bas', pc: 'p', n: 'Bas du pantalon', v: ['Sans revers', 'Revers 4 cm']},
-    {k: 'ceinture', pc: 'p', n: 'Ceinture', v: ['Passants', 'Pattes de serrage']}];
+    {k: 'ceinture', pc: 'p', n: 'Ceinture', v: ['Passants', 'Pattes de serrage', 'Boutons de bretelles']},
+    // personnalisation détaillée (veste)
+    {k: 'lrevers', pc: 'v', n: 'Largeur du revers', v: ['Standard', 'Étroit', 'Large']},
+    {k: 'epaules', pc: 'v', n: 'Épaules', v: ['Structurées', 'Naturelles', 'Sans épaulette']},
+    {k: 'ppoitrine', pc: 'v', n: 'Poche poitrine', v: ['Passepoilée', 'Plaquée', 'Sans']},
+    {k: 'pticket', pc: 'v', n: 'Poche ticket', v: ['Sans', 'Avec']},
+    {k: 'manchebt', pc: 'v', n: 'Boutons de manche', v: ['4 boutons', '3 boutons', '4 boutonnières fonctionnelles'], px: {'4 boutonnières fonctionnelles': 40}},
+    {k: 'btcouleur', pc: 'v', n: 'Boutons', couleur: true, v: ['Corne noire', 'Corne brune', 'Nacre', 'Métal doré'], c: {'Corne noire': '#1c1a19', 'Corne brune': '#5a3a26', 'Nacre': '#ece8df', 'Métal doré': '#b8923a'}, px: {'Métal doré': 20}},
+    {k: 'boutonniere', pc: 'v', n: 'Boutonnière du revers', couleur: true, v: ['Ton sur ton', 'Bordeaux', 'Moutarde', 'Blanche'], c: {'Ton sur ton': '', 'Bordeaux': '#8e1f33', 'Moutarde': '#d4a017', 'Blanche': '#f4f2ec'}, px: {'Bordeaux': 10, 'Moutarde': 10, 'Blanche': 10}},
+    {k: 'surpiq', pc: 'v', n: 'Surpiqûres', v: ['Discrètes', 'Visibles'], px: {'Visibles': 20}},
+    {k: 'coudieres', pc: 'v', n: 'Coudières', couleur: true, v: ['Sans', 'Daim brun', 'Daim gris'], c: {'Sans': '', 'Daim brun': '#7a5a3c', 'Daim gris': '#77767a'}, px: {'Daim brun': 35, 'Daim gris': 35}},
+    {k: 'doublure', pc: 'v', n: 'Doublure', couleur: true, v: ['Assortie', 'Bordeaux', 'Moutarde', 'Bleu nuit', 'Gris perle', 'Paisley'], c: {'Assortie': '', 'Bordeaux': '#7d1d2e', 'Moutarde': '#c99a1e', 'Bleu nuit': '#1e2a4a', 'Gris perle': '#c9c8c4', 'Paisley': 'paisley'}, px: {'Paisley': 30}},
+    {k: 'monogramme', pc: 'v', n: 'Monogramme (initiales dans la doublure)', v: ['Sans', 'Avec'], px: {'Avec': 15}},
+    {k: 'parriere', pc: 'p', n: 'Poches arrière', v: ['Deux', 'Une', 'Sans']}];
   const optionsPour = pcs => OPTIONS.filter(o => pcs.includes(o.pc));
+  const supplement = opts => OPTIONS.reduce((a, o) => a + ((o.px || {})[opts[o.k]] || 0), 0);
 
   // Options du patron de pantalon à partir des options de la commande
   function optionsPantalon(o = {}, modele = {}, mes = {}) {
@@ -149,5 +163,5 @@
     return {atelier: at, tissus, rouleaux, mouvements, modeles, clients, mesures, commandes: [], patrons: []};
   }
 
-  root.Catalogue = {PIECES, GABARITS, TYPES, OCCASIONS, COUPES, MESURES, SILHOUETTE, mesuresPour, controles, OPTIONS, optionsPour, optionsPantalon, estimation, STATUTS, graine, num};
+  root.Catalogue = {PIECES, GABARITS, TYPES, OCCASIONS, COUPES, MESURES, SILHOUETTE, mesuresPour, controles, OPTIONS, optionsPour, optionsPantalon, estimation, STATUTS, graine, num, supplement};
 })(typeof window !== 'undefined' ? window : globalThis);
