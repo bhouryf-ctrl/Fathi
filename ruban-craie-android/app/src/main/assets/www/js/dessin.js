@@ -40,7 +40,10 @@
       <linearGradient id="${id}s" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#3a3a40"/><stop offset=".45" stop-color="#0d0d0f"/><stop offset=".6" stop-color="#2c2c31"/><stop offset="1" stop-color="#0b0b0c"/></linearGradient>
       <linearGradient id="${id}c" x1="0" x2="1"><stop offset="0" stop-color="#e4e3df"/><stop offset=".5" stop-color="#fbfbf9"/><stop offset="1" stop-color="#e4e3df"/></linearGradient>
       <radialGradient id="${id}L" gradientUnits="userSpaceOnUse" cx="124" cy="60" r="330"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".3" stop-color="#fff" stop-opacity=".02"/><stop offset=".65" stop-color="#000" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></radialGradient>
-      <linearGradient id="${id}m" x1="0" x2="1"><stop offset="0" stop-color="#b9b2a7"/><stop offset=".35" stop-color="#e4dfd7"/><stop offset=".6" stop-color="#d8d2c8"/><stop offset="1" stop-color="#a9a296"/></linearGradient>
+      <linearGradient id="${id}m" x1="0" x2="1"><stop offset="0" stop-color="#c08d6c"/><stop offset=".3" stop-color="#e6bc9c"/><stop offset=".6" stop-color="#dcae8d"/><stop offset="1" stop-color="#b07e5f"/></linearGradient>
+      <linearGradient id="${id}H" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a5a3c"/><stop offset=".5" stop-color="#5a3f28"/><stop offset="1" stop-color="#3e2a1a"/></linearGradient>
+      <linearGradient id="${id}T" x1="0" x2="1"><stop offset="0" stop-color="#2c4479"/><stop offset=".5" stop-color="#4766a8"/><stop offset="1" stop-color="#2c4479"/></linearGradient>
+      <pattern id="${id}P" patternUnits="userSpaceOnUse" width="2.4" height="2.4"><rect width="2.4" height="2.4" fill="url(#${id}T)"/><circle cx="1.2" cy="1.2" r=".45" fill="rgba(255,255,255,.18)"/></pattern>
       <linearGradient id="${id}k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3c33"/><stop offset=".5" stop-color="#241b16"/><stop offset="1" stop-color="#120d0a"/></linearGradient>
       <filter id="${id}b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6"/></filter>
       <filter id="${id}B" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.6"/></filter>
@@ -54,16 +57,31 @@
     const main = (x1, y1, x2, y2, miroir) => { const c = (x1 + x2) / 2, y = Math.max(y1, y2) - 1;
       const paume = ['M', c - 7, y, 'C', c - 9, y + 9, c - 8, y + 19, c - 4.5, y + 26, 'C', c - 2, y + 31, c + 3, y + 31, c + 5, y + 25, 'C', c + 7, y + 18, c + 7.5, y + 9, c + 6.5, y, 'Z'];
       const pouce = ['M', c + 5.5, y + 5, 'C', c + 10, y + 9, c + 10.5, y + 15, c + 7, y + 19];
-      return `<path d="${d(paume, miroir)}" fill="url(#${id}m)" stroke="rgba(0,0,0,.2)" stroke-width=".7"/><path d="${d(pouce, miroir)}" fill="url(#${id}m)" stroke="rgba(0,0,0,.22)" stroke-width=".7"/>`
-        + trait(['M', c - 3, y + 14, 'Q', c - 2.5, y + 21, c - 1, y + 26], miroir, 'rgba(0,0,0,.14)', .7) + ombre(['M', c - 6, y + 2, 'L', c + 6, y + 2], miroir, 3, .35); };
-    const tete = () => `<path d="M150 -36C138 -36 131 -26 131 -13C131 0 139 10 150 12C161 10 169 0 169 -13C169 -26 162 -36 150 -36Z" fill="url(#${id}m)" stroke="rgba(0,0,0,.15)" stroke-width=".7"/>
-      <path d="M140 6L160 6L162 34L138 34Z" fill="url(#${id}m)"/><path d="M140 9Q150 14 160 9" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="3" filter="url(#${id}b)"/>`;
+      return `<path d="${d(paume, miroir)}" fill="url(#${id}m)" stroke="rgba(90,52,36,.4)" stroke-width=".7"/><path d="${d(pouce, miroir)}" fill="url(#${id}m)" stroke="rgba(90,52,36,.4)" stroke-width=".7"/>`
+        + trait(['M', c - 3, y + 14, 'Q', c - 2.5, y + 21, c - 1, y + 26], miroir, 'rgba(90,52,36,.3)', .6) + trait(['M', c + 1, y + 15, 'Q', c + 1.5, y + 22, c + 2, y + 28], miroir, 'rgba(90,52,36,.3)', .6) + trait(['M', c - 6, y + 12, 'Q', c - 6, y + 18, c - 4.5, y + 23], miroir, 'rgba(90,52,36,.25)', .6) + ombre(['M', c - 6, y + 2, 'L', c + 6, y + 2], miroir, 3, .35); };
+    // tête et cou : un homme dessiné (cheveux, oreilles, traits du visage discrets), de face ou de dos
+    const tete = (dosTete) => {
+      const cou = `<path d="M139 0C140 12 139 22 135 33L165 33C161 22 160 12 161 0Z" fill="url(#${id}m)"/><path d="M140 6Q150 15 160 6" fill="none" stroke="#5a3424" stroke-opacity=".35" stroke-width="5" filter="url(#${id}b)"/>`;
+      const oreilles = `<ellipse cx="130.5" cy="-15" rx="3.4" ry="6.5" fill="url(#${id}m)" stroke="rgba(90,52,36,.35)" stroke-width=".6"/><ellipse cx="169.5" cy="-15" rx="3.4" ry="6.5" fill="url(#${id}m)" stroke="rgba(90,52,36,.35)" stroke-width=".6"/>`;
+      const visage = `<path d="M150 -40C138 -40 131 -31 131 -17C131 -5 134 4 140 10C144 14 156 14 160 10C166 4 169 -5 169 -17C169 -31 162 -40 150 -40Z" fill="url(#${id}m)" stroke="rgba(90,52,36,.3)" stroke-width=".6"/>`;
+      if (dosTete) return cou + oreilles + visage + `<path d="M130 -14C127 -34 136 -49 150 -49C164 -49 173 -34 170 -14C169 -4 164 4 160 6C153 9 147 9 140 6C136 4 131 -4 130 -14Z" fill="url(#${id}H)"/>` + trait(['M', 138, -40, 'C', 140, -20, 142, -4, 144, 6], false, 'rgba(255,255,255,.12)', 1.2);
+      return cou + oreilles + visage
+        + `<path d="M134 -8C136 2 142 10 150 11C158 10 164 2 166 -8C164 4 158 13 150 13C142 13 136 4 134 -8Z" fill="#6b4a33" opacity=".2" filter="url(#${id}b)"/>` // barbe de trois jours
+        + `<path d="M130 -16C126 -36 136 -51 152 -50C167 -49 175 -37 170 -16C169 -24 167 -30 163 -34C156 -38 147 -38 139 -36C134 -33 131 -25 130 -16Z" fill="url(#${id}H)"/>`
+        + trait(['M', 139, -42, 'C', 146, -45, 156, -45, 163, -40], false, 'rgba(255,255,255,.16)', 1.2) + trait(['M', 137, -38, 'C', 145, -42, 157, -42, 165, -36], false, 'rgba(0,0,0,.2)', .8)
+        + trait(['M', 137.5, -22, 'Q', 141.5, -24, 146, -22.5], false, '#4a3222', 1.3) + trait(['M', 137.5, -22, 'Q', 141.5, -24, 146, -22.5], true, '#4a3222', 1.3)
+        + `<ellipse cx="141.8" cy="-17.6" rx="2.3" ry="1.2" fill="#3a2a22"/><ellipse cx="158.2" cy="-17.6" rx="2.3" ry="1.2" fill="#3a2a22"/>`
+        + trait(['M', 139, -15.5, 'Q', 142, -14.5, 145, -15.5], false, 'rgba(90,52,36,.25)', .6) + trait(['M', 139, -15.5, 'Q', 142, -14.5, 145, -15.5], true, 'rgba(90,52,36,.25)', .6)
+        + trait(['M', 151.5, -16, 'C', 152, -10, 153.5, -6, 152, -4.5, 'Q', 150, -3.5, 147.5, -4.5], false, 'rgba(90,52,36,.4)', .8)
+        + trait(['M', 145.5, 2, 'Q', 150, 3.6, 154.5, 2], false, '#8a5444', 1.1)
+        + `<path d="M131 -22C131 -5 134 4 140 10C136 2 134 -8 134.5 -22Z" fill="#000" opacity=".08" filter="url(#${id}b)"/><path d="M169 -22C169 -5 166 4 160 10C164 2 166 -8 165.5 -22Z" fill="#000" opacity=".12" filter="url(#${id}b)"/>`;
+    };
     const trait = (cmds, miroir, c = DETAIL, w = .9, extra = '') => `<path d="${d(cmds, miroir)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${extra}/>`;
     const BTH = {'Bordeaux': '#a3243b', 'Moutarde': '#d9a51c', 'Blanche': '#f6f4ee'}[o.boutonniere] || '';
     const SURP = o.surpiq === 'Visibles' ? 'rgba(255,255,255,.62)' : COUTURE, SURPW = o.surpiq === 'Visibles' ? 1.1 : .8;
     const BTC = {'Corne brune': '#5a3a26', 'Nacre': '#ece8df', 'Métal doré': '#b8923a'}[o.btcouleur] || '#1c1a19';
     const bouton = (x, y, r = 3.1) => `<circle cx="${x + .9}" cy="${y + 1.4}" r="${r}" fill="#000" opacity=".45" filter="url(#${id}b)"/><circle cx="${x}" cy="${y}" r="${r}" fill="${BTC}" stroke="rgba(0,0,0,.35)" stroke-width=".5"/><circle cx="${x - r * .3}" cy="${y - r * .3}" r="${r * .38}" fill="rgba(255,255,255,.35)"/>`;
-    let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -44 300 446" role="img" aria-label="${(m && m.nom || 'Modèle').replace(/"/g, '')}" preserveAspectRatio="xMidYMid meet">${defs}
+    let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -54 300 456" role="img" aria-label="${(m && m.nom || 'Modèle').replace(/"/g, '')}" preserveAspectRatio="xMidYMid meet">${defs}
       <ellipse cx="150" cy="392" rx="78" ry="6" fill="rgba(0,0,0,.08)"/>`;
 
     // ---------- pantalon ----------
@@ -193,11 +211,11 @@
       // col de chemise
       s += `<path d="M137 24L150 40L142 46L133 30Z" fill="url(#${id}c)" stroke="rgba(0,0,0,.25)" stroke-width=".6"/><path d="M163 24L150 40L158 46L167 30Z" fill="url(#${id}c)" stroke="rgba(0,0,0,.25)" stroke-width=".6"/>`;
       if (smoking) s += `<path d="M139 37Q144 33 150 38Q156 33 161 37L161 45Q156 49 150 44Q144 49 139 45Z" fill="#141416"/><rect x="147.5" y="37" width="5" height="7" rx="1.5" fill="#0c0c0d"/>` + [60, 74, 88].filter(y => y < yv).map(y => `<circle cx="150" cy="${y}" r="1.6" fill="#141416"/>`).join('');
-      else s += `<path d="M146.5 40L153.5 40L152.5 47L147.5 47Z" fill="#363944"/><path d="M147.5 47L152.5 47L155 ${yv - 2}L150 ${yv + 6}L145 ${yv - 2}Z" fill="#363944"/><path d="M147.5 47L152.5 47L155 ${yv - 2}L150 ${yv + 6}L145 ${yv - 2}Z" fill="url(#${id}v)" opacity=".6"/>`;
+      else s += `<path d="M146.5 40L153.5 40L152.5 47L147.5 47Z" fill="url(#${id}P)" stroke="rgba(0,0,0,.25)" stroke-width=".5"/><path d="M147.5 47L152.5 47L155 ${yv - 2}L150 ${yv + 6}L145 ${yv - 2}Z" fill="url(#${id}P)"/><path d="M147.5 47L152.5 47L155 ${yv - 2}L150 ${yv + 6}L145 ${yv - 2}Z" fill="url(#${id}v)" opacity=".6"/>`;
       return s;
     }
 
-    if (veste || type === 'gilet') out += tete();
+    if (veste || type === 'gilet') out += tete(dos);
     if (dos && veste) {
       out += pant(212, false);
       out += main(58, 234, 83, 237, false) + main(58, 234, 83, 237, true);
