@@ -564,3 +564,16 @@ input,select,textarea{border-radius:8px;min-height:44px;font-size:15px}
   .cfgbadge{display:block;position:absolute;right:10px;bottom:10px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:600 15px Inter,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.08)}
   .condf{grid-template-columns:minmax(0,1fr)}
 }
+/* aide, retouches, essayages, mesures estimées */
+.aide{margin-inline-start:8px;width:20px;height:20px;border-radius:50%;border:1px solid #c9c9cf;background:#fff;font:600 11px Inter,sans-serif;color:var(--mute);cursor:pointer;vertical-align:1px;padding:0}
+.aidet{background:#f6f3f4;border-radius:8px;padding:10px 12px;font-size:13px;color:#3f3e44;margin:-4px 0 12px}
+.retl{display:grid;gap:8px;margin-bottom:16px}
+.ret{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-inline-start:3px solid #c98a12;border-radius:10px;padding:8px 10px}
+.ret.st1{border-inline-start-color:#2b8a3e}.ret.st2{opacity:.55;border-inline-start-color:#a1a1aa}
+.ret .rvi b{font-size:15px}.ret .btn.sm{white-space:nowrap}
+.home .ret{box-shadow:none}
+.essais{margin-top:22px}.essai{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:grid;gap:8px}
+.essai .eh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.essai .eh input[type=date]{width:auto;min-height:38px}.essai .chk{min-height:0}
+.essai.fait{background:#f6faf7;border-color:#cfe6d5}
+.pdfs{margin-top:10px}
+.tbl td.est{color:var(--bx);font-style:italic}

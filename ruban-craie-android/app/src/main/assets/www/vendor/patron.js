@@ -656,5 +656,5 @@
   }
 
   // version du gabarit : gardée avec chaque patron généré, pour réimprimer à l'identique
-  window.Patron = {version: 'pantalon-1', pantalon, svg, pdf, pdfRoll, pdfPlan, place, etapes, etapeSvg, fiche};
+  window.Patron = {version: 'pantalon-1', pantalon, svg, pdf, pdfRoll, pdfPlan, place, etapes, etapeSvg, fiche, bas: {build, pdfStr, textW, PT}};
 })();

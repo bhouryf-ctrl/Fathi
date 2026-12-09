@@ -10,7 +10,7 @@
 (function (root) {
   'use strict';
   const NOM = 'faty-atelier', VERSION = 1, SCHEMA = 1;
-  const COLS = ['clients', 'mesures', 'modeles', 'tissus', 'rouleaux', 'mouvements', 'commandes', 'patrons', 'rdv'];
+  const COLS = ['clients', 'mesures', 'modeles', 'tissus', 'rouleaux', 'mouvements', 'commandes', 'patrons', 'rdv', 'retouches'];
   const d = {atelier: null};
   COLS.forEach(c => d[c] = []);
   const req = r => new Promise((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
