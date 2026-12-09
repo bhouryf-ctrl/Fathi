@@ -21,7 +21,10 @@ import android.print.PrintDocumentAdapter;
 import android.print.PrintDocumentInfo;
 import android.print.PrintManager;
 import android.util.Base64;
+import android.app.AlertDialog;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -99,6 +102,22 @@ public class MainActivity extends Activity {
             }
         });
 
+        // confirm() et alert() : sans ce client, la WebView répond « non » sans rien afficher
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onJsConfirm(WebView v, String url, String message, final JsResult result) {
+                new AlertDialog.Builder(MainActivity.this).setMessage(message)
+                    .setPositiveButton("Oui", (d, w) -> result.confirm())
+                    .setNegativeButton("Non", (d, w) -> result.cancel())
+                    .setOnCancelListener(d -> result.cancel()).show();
+                return true;
+            }
+            @Override public boolean onJsAlert(WebView v, String url, String message, final JsResult result) {
+                new AlertDialog.Builder(MainActivity.this).setMessage(message)
+                    .setPositiveButton("OK", (d, w) -> result.confirm())
+                    .setOnCancelListener(d -> result.confirm()).show();
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "FatyApp");
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
