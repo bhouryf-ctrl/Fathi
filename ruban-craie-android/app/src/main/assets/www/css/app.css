@@ -546,3 +546,4 @@ input,select,textarea{border-radius:8px;min-height:44px;font-size:15px}
 .dash{gap:16px}
 @media (max-width:1200px){.home .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:600px){.home .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.hacts{width:100%}.hacts .btn{flex:1}.hacts .hero1{width:100%}.pipe div{grid-template-columns:76px minmax(0,1fr) 22px}.panel{padding:14px}}
+@media (min-width:901px){.hacts .hero1{display:none}}
