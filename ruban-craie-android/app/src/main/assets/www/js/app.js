@@ -403,11 +403,13 @@
   function barre(retour, action) {
     return `<div class="nextbar">${retour ? `<a class="btn big" href="${retour}">‹ Retour</a>` : '<span></span>'}${action || ''}</div>`;
   }
+  // Annulation possible tant que le patron n'a pas été imprimé (ni le tissu coupé)
+  const annulable = c => ['brouillon', 'mesures prises', 'tissu réservé'].includes(c.statut) && !c.sorti && !D.patrons.some(p => p.commande === c.id);
   function vCommande(id, et) {
     const c = S.get('commandes', id); if (!c) return '<div class="band"><div class="empty">Commande introuvable.</div></div>';
     if (!et) { const e = etapeCourante(c); if (e === 'modele') { setTimeout(() => go('magazine/' + id)); return ''; } et = e; }
     const cl = client(c.client), m = modele(c.modele);
-    const tete = `<div class="chead"><h1>${esc(cl ? cl.nom : '')}${m ? ' <small>· ' + esc(m.nom) + '</small>' : ''}</h1>${ui.pres ? '' : `<span class="acts" style="margin:0"><button class="btn ghost" data-act="rdvNouveau" data-cl="${esc(c.client)}" data-cmd="${esc(c.id)}" data-t="${['coupé', 'essayage'].includes(c.statut) ? 'Essayage' : c.statut === 'terminé' ? 'Livraison' : 'Mesures'}">${svgI('agenda')}<span class="tl">Rendez-vous</span></button><a class="btn ghost" href="#/client/${esc(c.client)}">Fiche client</a></span>`}</div>${stepper(c, et)}`;
+    const tete = `<div class="chead"><h1>${esc(cl ? cl.nom : '')}${m ? ' <small>· ' + esc(m.nom) + '</small>' : ''}</h1>${ui.pres ? '' : `<span class="acts" style="margin:0"><button class="btn ghost" data-act="rdvNouveau" data-cl="${esc(c.client)}" data-cmd="${esc(c.id)}" data-t="${['coupé', 'essayage'].includes(c.statut) ? 'Essayage' : c.statut === 'terminé' ? 'Livraison' : 'Mesures'}">${svgI('agenda')}<span class="tl">Rendez-vous</span></button><a class="btn ghost" href="#/client/${esc(c.client)}">Fiche client</a>${annulable(c) ? `<button class="btn ghost danger" data-act="annuler" data-id="${esc(c.id)}">Annuler la commande</button>` : ''}</span>`}</div>${c.statut === 'annulée' ? '<p class="avert">Commande annulée.</p>' : ''}${stepper(c, et)}`;
     const corps = {mesures: () => vMesures(c), tissu: () => vTissus(c), recap: () => vRecap(c), metrage: () => vMetrage(c), patron: () => vPatron(c), coupe: () => vCoupe(c)}[et];
     return `<div class="band cmd">${tete}${corps ? corps() : ''}</div>`;
   }
@@ -804,7 +806,7 @@
           <button class="btn p big w" data-act="couper" data-id="${esc(c.id)}">Tissu coupé : sortir du stock</button>` : '<div class="empty">Aucun tissu réservé : validez d\'abord la commande.</div>'}</section>
       <section class="card pad"><h2>Suivi</h2><p>Où en est la commande : <b>${esc(c.statut)}</b></p>
       ${{coupé: 'essayage', essayage: 'terminé', terminé: 'livré'}[c.statut] ? `<button class="btn p big w" data-act="statut" data-id="${esc(c.id)}" data-v="${{coupé: 'essayage', essayage: 'terminé', terminé: 'livré'}[c.statut]}">Passer à : ${{coupé: 'essayage', essayage: 'terminé', terminé: 'livré'}[c.statut]}</button>` : c.statut === 'livré' ? '<p class="okmsg">✓ Commande livrée.</p>' : '<p class="small">Coupez d\'abord le tissu.</p>'}
-      ${c.sorti ? '' : `<button class="link danger" data-act="annuler" data-id="${esc(c.id)}">Annuler la commande${c.reserve ? ' (libère le tissu réservé)' : ''}</button>`}</section></div>`;
+      ${annulable(c) ? `<button class="link danger" data-act="annuler" data-id="${esc(c.id)}">Annuler la commande${c.reserve ? ' (libère le tissu réservé)' : ''}</button>` : ''}</section></div>`;
   }
   function statut(c, s) { S.maj('commandes', c.id, {statut: s, historique: [...(c.historique || []), {statut: s, date: new Date().toISOString()}]}); }
 
@@ -1078,7 +1080,10 @@
       if (!confirm(`Sortir ${f1(q)} m du rouleau ${c.rouleau} ?`)) return;
       try { S.sortir(c, q); } catch (x) { toast(x.message); return; } S.maj('commandes', c.id, {coupe: new Date().toISOString()}); statut(c, 'coupé'); toast('Tissu sorti du stock.'); render(); },
     statut: e => { statut(S.get('commandes', e.dataset.id), e.dataset.v); render(); },
-    annuler: e => { const c = S.get('commandes', e.dataset.id); if (!confirm('Annuler la commande ' + c.id + ' ?')) return; S.liberer(c); statut(c, 'annulée'); toast('Commande annulée.'); go('accueil'); },
+    annuler: e => { const c = S.get('commandes', e.dataset.id);
+      if (!annulable(c)) { toast("Le patron est déjà imprimé : la commande ne peut plus être annulée."); return; }
+      if (!confirm('Annuler la commande ' + c.id + ' ?' + (c.reserve ? '\nLe tissu réservé (' + f1(c.reserve) + ' m) retournera en stock.' : ''))) return;
+      S.liberer(c); statut(c, 'annulée'); toast('Commande annulée.'); go('accueil'); },
     ouvrirTissu: e => go('tissu/' + e.dataset.id),
     nouveauTissu: () => go('tissu/nouveau'),
     enregTissu: e => { const f = $('ftissu'); if (!f.reportValidity()) return; const g = n => f.elements[n].value.trim(), n = k => num(g(k));
