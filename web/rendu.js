@@ -56,12 +56,18 @@ function description(modele, options, tissu, dos) {
   if (gilet) { ajoute('gboutons', 1); if (dos && type === 'gilet') ajoute('gdos', 1); }
   if (type !== 'veste') { ['pinces', 'ppoches', 'bas', 'ceinture'].forEach(k => ajoute(k, 1)); if (dos) ajoute('parriere', 1); }
   const t = tissu || {};
-  const etoffe = [MOTIF[t.motif] || '', (t.couleur || '').toLowerCase() === 'bleu' ? 'navy' : '', t.composition ? `(${t.composition})` : ''].filter(Boolean).join(' ');
+  const COUL = {bleu: 'navy blue', gris: 'grey', noir: 'black', brun: 'brown', beige: 'beige', rouge: 'burgundy', vert: 'green', blanc: 'ivory'};
+  const nom = (t.nom || '').toLowerCase(), MAT = [[/flanelle/, 'wool flannel'], [/lin\b/, 'linen'], [/tweed/, 'tweed'], [/velours/, 'velvet'], [/coton/, 'cotton'], [/soie/, 'silk'], [/cachemire/, 'cashmere'], [/laine|super/, 'fine worsted wool']];
+  const DESS = [[/prince de galles|galles/, 'glen check (Prince of Wales check)'], [/tennis|craie/, 'chalk stripe'], [/fines? rayures|rayure/, 'pinstripe'], [/chevron/, 'herringbone'], [/pied.de.poule/, 'houndstooth'], [/poudre|grain/, 'fine textured weave']];
+  const mat = (MAT.find(([r]) => r.test(nom + ' ' + (t.composition || '').toLowerCase())) || [])[1] || '';
+  const dess = (DESS.find(([r]) => r.test(nom)) || [])[1] || MOTIF[t.motif] || '';
+  const teinte = /anthracite|charbon/.test(nom) ? 'charcoal grey' : /camel/.test(nom) ? 'camel' : /marine/.test(nom) ? 'navy blue' : COUL[(t.couleur || '').toLowerCase()] || '';
+  const etoffe = [teinte, dess, mat].filter(Boolean).join(' ');
   return [
     'Photorealistic full-length studio fashion photograph for a bespoke tailor\'s website.',
     `A well-groomed man in his early thirties, short brown hair, ${dos ? 'seen from directly behind, standing straight, arms relaxed, showing the back of the garment' : 'standing straight facing the camera, arms relaxed at his sides, neutral confident expression'}.`,
     `He wears ${PIECES[type]}.`,
-    t.photo ? `The garment fabric must exactly match the fabric swatch in the reference image: same colour, same weave, same pattern at a realistic scale${etoffe ? ` — a ${etoffe} cloth` : ''}.` : (etoffe ? `Fabric: ${etoffe} cloth.` : ''),
+    t.photo ? `The garment fabric must exactly match the fabric swatch in the reference image: same colour, same weave, same pattern at a realistic scale${etoffe ? ` — a ${etoffe} cloth` : ''}.` : (etoffe ? `The suit fabric is a ${etoffe} cloth, with realistic texture and pattern scale; jacket, trousers and waistcoat in exactly the same cloth.` : ''),
     det.length ? 'Tailoring details: ' + det.join('; ') + '.' : '',
     modele.smoking ? 'Crisp white dress shirt, black patent shoes.' : 'Crisp white dress shirt, plain blue silk tie, dark brown leather oxford shoes.',
     'Whole figure visible from head to shoes, centred, light warm-grey seamless studio background, soft diffused lighting, sharp focus on the fabric texture, natural drape and realistic folds, impeccable fit.',
@@ -129,38 +135,51 @@ module.exports = function installer({route, q, envoyer, erreur, json, WWW}) {
         return {data: Buffer.from(j.result.image, 'base64'), mime: 'image/jpeg'};
       }}
   };
-  const service = () => { const f = String(process.env.RENDU_SERVICE || '').toLowerCase(); return SERVICES[f] && SERVICES[f].pret() ? SERVICES[f] : Object.values(SERVICES).find(x => x.pret()); };
+  // services prêts, dans l'ordre ; un service qui refuse (quota, clé) est mis de côté une heure et le suivant prend le relais
+  const pause = new Map();
+  const services = () => { const f = String(process.env.RENDU_SERVICE || '').toLowerCase(), l = Object.values(SERVICES).filter(x => x.pret() && !(pause.get(x.nom) > Date.now()));
+    return f && SERVICES[f] && l.includes(SERVICES[f]) ? [SERVICES[f], ...l.filter(x => x !== SERVICES[f])] : l; };
 
   // Une seule génération à la fois pour une même configuration
   const enCours = new Map();
 
   route('POST', /^\/api\/rendu$/, async (req, res, u) => {
-    const sv = service();
-    if (!sv) return erreur(res, 503, 'La photo réaliste n\'est pas encore activée sur ce serveur (aucune clé de service d\'images).');
+    const liste = services();
+    if (!liste.length) return erreur(res, 503, Object.values(SERVICES).some(x => x.pret()) ? 'Les services de photo ont atteint leur limite pour le moment. Réessayez dans une heure.' : 'La photo réaliste n\'est pas encore activée sur ce serveur (aucune clé de service d\'images).');
     const {modele = {}, options = {}, tissu = null, dos = false} = await json(req, 50e3);
-    const prompt = description(modele, options, sv.ref ? tissu : (tissu && {...tissu, photo: null}), !!dos);
-    const ref = sv.ref ? await photoTissu(u.atelier_id, tissu && tissu.photo) : null;
-    const hash = crypto.createHash('sha256').update(JSON.stringify([sv.nom, sv.version(), prompt, ref ? crypto.createHash('sha1').update(ref.data).digest('hex') : ''])).digest('hex');
-    const deja = await q('select mime, data from faty_rendus where hash = $1', [hash]);
-    if (deja.rowCount) return envoyer(res, 200, {image: `data:${deja.rows[0].mime};base64,${deja.rows[0].data.toString('base64')}`, cache: true});
+    const essais = [];
+    for (const sv of liste) {
+      const prompt = description(modele, options, sv.ref ? tissu : (tissu && {...tissu, photo: null}), !!dos);
+      const ref = sv.ref ? await photoTissu(u.atelier_id, tissu && tissu.photo) : null;
+      const hash = crypto.createHash('sha256').update(JSON.stringify([sv.nom, sv.version(), prompt, ref ? crypto.createHash('sha1').update(ref.data).digest('hex') : ''])).digest('hex');
+      const deja = await q('select mime, data from faty_rendus where hash = $1', [hash]);
+      if (deja.rowCount) return envoyer(res, 200, {image: `data:${deja.rows[0].mime};base64,${deja.rows[0].data.toString('base64')}`, cache: true});
+      essais.push({sv, prompt, ref, hash});
+    }
     const n = await q(`select count(*)::int as n from faty_rendus where atelier_id = $1 and cree > now() - interval '1 day'`, [u.atelier_id]);
     if (n.rows[0].n >= QUOTA) return erreur(res, 429, `Limite de ${QUOTA} nouvelles photos par jour atteinte. Les photos déjà faites restent disponibles.`);
-
-    if (!enCours.has(hash)) enCours.set(hash, (async () => {
-      const img = await sv.generer(prompt, ref);
-      await q('insert into faty_rendus (hash, atelier_id, mime, data) values ($1, $2, $3, $4) on conflict do nothing', [hash, u.atelier_id, img.mime, img.data]);
-      return img;
-    })().finally(() => setTimeout(() => enCours.delete(hash), 1000)));
-    try {
-      const img = await enCours.get(hash);
-      envoyer(res, 200, {image: `data:${img.mime};base64,` + img.data.toString('base64')});
-    } catch (e) {
-      console.error('Rendu', sv.nom, ':', e.statut || '', e.message);
-      const msg = e.statut === 401 || e.statut === 403 ? `La clé ${sv.nom} est refusée : vérifiez-la dans les réglages du serveur.`
-        : e.statut === 429 ? `Le quota de ${sv.nom} est atteint (limite gratuite ou crédit épuisé). Réessayez plus tard.`
-        : e.statut === 400 ? `${sv.nom} a refusé cette demande : ` + e.message : 'La photo n\'a pas pu être générée. Réessayez.';
-      erreur(res, 502, msg);
+    let derniere;
+    for (const {sv, prompt, ref, hash} of essais) {
+      if (!enCours.has(hash)) enCours.set(hash, (async () => {
+        const img = await sv.generer(prompt, ref);
+        await q('insert into faty_rendus (hash, atelier_id, mime, data) values ($1, $2, $3, $4) on conflict do nothing', [hash, u.atelier_id, img.mime, img.data]);
+        return img;
+      })().finally(() => setTimeout(() => enCours.delete(hash), 1000)));
+      try {
+        const img = await enCours.get(hash);
+        return envoyer(res, 200, {image: `data:${img.mime};base64,` + img.data.toString('base64'), service: sv.nom});
+      } catch (e) {
+        console.error('Rendu', sv.nom, ':', e.statut || '', e.message);
+        derniere = {sv, e};
+        if ([401, 403, 429].includes(e.statut)) { pause.set(sv.nom, Date.now() + 3600e3); continue; } // le service suivant prend le relais
+        break;
+      }
     }
+    const {sv, e} = derniere;
+    const msg = e.statut === 401 || e.statut === 403 ? `La clé ${sv.nom} est refusée : vérifiez-la dans les réglages du serveur.`
+      : e.statut === 429 ? `Le quota de ${sv.nom} est atteint (limite gratuite ou crédit épuisé). Réessayez plus tard.`
+      : e.statut === 400 ? `${sv.nom} a refusé cette demande : ` + e.message : 'La photo n\'a pas pu être générée. Réessayez.';
+    erreur(res, 502, msg);
   }, {atelier: true});
 };
 module.exports.description = description;
