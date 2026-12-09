@@ -94,18 +94,19 @@
   ['pointerdown', 'keydown'].forEach(e => addEventListener(e, reveil, {passive: true}));
 
   // ---------- coquille ----------
+  const TITRES = {accueil: 'Tableau de bord', agenda: 'Agenda', clients: 'Clients', client: 'Fiche client', mesures: 'Prise de mesures', magazine: 'Modèles', modele: 'Configurateur', cmd: 'Commande', stock: 'Stock de tissus', tissu: 'Stock de tissus', reglages: 'Réglages'};
   function shell(route, contenu) {
     const r0 = route.split('/')[0];
     const actif = k => r0 === k || (k === 'clients' && r0 === 'client') || (k === 'stock' && r0 === 'tissu') || (k === 'magazine' && r0 === 'modele');
     const lien = (k, n) => `<a href="#/${k}" class="${actif(k) ? 'on' : ''}">${svgI(k)}<span>${n}</span></a>`;
     const tiroir = !ui.pres ? `${ui.tiroir ? '<div class="voile" data-act="tiroir"></div>' : ''}<aside class="tiroir ${ui.tiroir ? 'open' : ''}" aria-label="Menu"><div class="trh"><a href="#/accueil"><img src="img/logo-triza-ligne.svg" alt="Triza"></a><button class="ibtn x" data-act="tiroir" aria-label="Fermer">✕</button></div>
       <button class="btn p w trn" data-act="nouvelleCommande">${svgI('plus')} Nouvelle commande</button>
-      <nav>${lien('accueil', 'Accueil')}${lien('agenda', 'Agenda')}${lien('clients', 'Clients')}${lien('magazine', 'Modèles')}${lien('stock', 'Stock de tissus')}${lien('reglages', 'Réglages')}</nav>
-      <div class="trb"><button class="btn w" data-act="presentation">${svgI('oeil')} Montrer au client</button><button class="btn ghost w" data-act="${WEB ? 'deconnexion' : 'verrouiller'}">${svgI('cadenas')} ${WEB ? 'Se déconnecter' : 'Verrouiller'}</button></div></aside>` : '';
+      <nav><p class="trg">Atelier</p>${lien('accueil', 'Tableau de bord')}${lien('agenda', 'Agenda')}${lien('clients', 'Clients')}<p class="trg">Catalogue</p>${lien('magazine', 'Modèles')}${lien('stock', 'Stock de tissus')}<p class="trg">Compte</p>${lien('reglages', 'Réglages')}</nav>
+      <div class="trb"><button class="btn ghost w" data-act="${WEB ? 'deconnexion' : 'verrouiller'}">${svgI('cadenas')} ${WEB ? 'Se déconnecter' : 'Verrouiller'}</button></div></aside>` : '';
     return `<div class="app ${ui.pres ? 'pres' : ''}">
-      <div class="main"><header class="top">${ui.pres ? '' : `<button class="ibtn nu" data-act="tiroir" aria-label="Menu">${svgI('menu')}</button>`}<a class="logo" href="#/accueil" aria-label="Accueil"><img src="img/logo-triza-ligne.svg" alt="Triza"></a><div class="sp"></div>
+      <div class="main"><header class="top">${ui.pres ? '' : `<button class="ibtn nu" data-act="tiroir" aria-label="Menu">${svgI('menu')}</button>`}<a class="logo" href="#/accueil" aria-label="Accueil"><img src="img/logo-triza-ligne.svg" alt="Triza"></a><p class="ptitre">${TITRES[r0] || ''}</p><div class="sp"></div>
         ${ui.pres ? `<span class="presTag">${svgI('oeil')}<span class="tl">Écran du client</span></span><button class="btn ghost" data-act="finPres">Reprendre</button>`
-          : `<button class="ibtn nu" data-act="presentation" aria-label="Montrer au client" title="Montrer au client : cache les prix d'achat, le stock et les autres clients">${svgI('oeil')}</button>`}
+          : `<button class="btn ghost sm pclient" data-act="presentation" title="Cache les prix d'achat, le stock et les autres clients">${svgI('oeil')}<span class="tl">Montrer au client</span></button>`}
       </header><main id="vue">${contenu}</main></div>
       ${tiroir}</div>
       ${ui.modal ? `<div class="modal" role="dialog" aria-modal="true"><div class="mbox">${ui.modal}</div></div>` : ''}
@@ -153,25 +154,41 @@
     if (!c.sorti) return ['Couper le tissu', `#/cmd/${id}/coupe`];
     return [{coupé: 'Passer à l\'essayage', essayage: 'Marquer terminé', terminé: 'Marquer livré'}[c.statut] || 'Ouvrir', `#/cmd/${id}/coupe`];
   }
+  const ETAPE_ATELIER = {'brouillon': 'Mesures', 'mesures prises': 'Tissu', 'tissu réservé': 'Patron', 'patron imprimé': 'Coupe', 'coupé': 'Essayage', 'essayage': 'Essayage', 'terminé': 'À livrer'};
+  function prixCmd(c) { try { const ctx = K.contexte(c), t = tissu(c.tissu); if (!t || !ctx.modele) return 0; return K.prix(c.metrageRetenu || K.metrage(ctx, t).metres, t, ctx.modele).client || 0; } catch (e) { return 0; } }
   function vAccueil() {
     const actives = D.commandes.filter(c => !['livré', 'annulée'].includes(c.statut)).sort((a, b) => (b.modifie || b.cree).localeCompare(a.modifie || a.cree));
     const alertes = D.tissus.filter(t => S.stockTissu(t.id).dispo < (+t.seuil || 0));
     const sv = D.atelier.sauvegarde, vieille = !WEB && (!sv || (Date.now() - new Date(sv)) > 36e5 * 24 * 2);
     const F = {tout: [actives, 'En cours'], essai: [actives.filter(c => c.statut === 'coupé' || c.statut === 'essayage'), 'Essayages'], livrer: [actives.filter(c => c.statut === 'terminé'), 'À livrer']};
     const hf = F[ui.homeF] ? ui.homeF : 'tout', [liste] = F[hf];
-    const tuile = k => `<button class="tile ${hf === k ? 'on' : ''}" data-act="homeF" data-v="${k}"><b>${F[k][0].length}</b><span>${F[k][1]}</span></button>`;
-    const ligne = c => { const cl = client(c.client), m = modele(c.modele), [lib, href] = suite(c);
-      return `<div class="todo"><a class="todoi" href="#/cmd/${esc(c.id)}"><b>${esc(cl ? cl.nom : 'Client supprimé')}</b><small>${esc(m ? m.nom : 'Modèle à choisir')}</small></a><a class="btn p" href="${href}">${lib} ›</a></div>`; };
+    const auj = aujourdhui(), fin = ajoutJours(auj, 7), semaine = D.rdv.filter(r => !r.fait && r.debut.slice(0, 10) >= auj && r.debut.slice(0, 10) < fin).sort((a, b) => a.debut.localeCompare(b.debut));
+    const valides = actives.filter(c => !['brouillon', 'mesures prises'].includes(c.statut)), ca = valides.reduce((a, c) => a + prixCmd(c), 0);
+    const tuile = (k, ic) => `<button class="tile ${hf === k ? 'on' : ''}" data-act="homeF" data-v="${k}"><em>${svgI(ic)}</em><b>${F[k][0].length}</b><span>${F[k][1]}</span></button>`;
+    const nSt = C.STATUTS.length - 1;
+    const ligne = c => { const cl = client(c.client), m = modele(c.modele), [lib, href] = suite(c), k = Math.max(0, C.STATUTS.indexOf(c.statut));
+      return `<div class="todo"><span class="av">${esc((cl ? cl.nom : '?').trim().charAt(0).toUpperCase())}</span><a class="todoi" href="#/cmd/${esc(c.id)}"><b>${esc(cl ? cl.nom : 'Client supprimé')}</b><small>${esc(m ? m.nom : 'Modèle à choisir')} · ${esc(ETAPE_ATELIER[c.statut] || c.statut)}</small><span class="prog"><i style="width:${Math.round(k / nSt * 100)}%"></i></span></a><a class="btn" href="${href}">${lib}</a></div>`; };
     const recents = [...D.clients].sort((a, b) => (b.modifie || b.cree || '').localeCompare(a.modifie || a.cree || '')).slice(0, 6);
-    return `<div class="band home"><p class="kick">${new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'})}</p><h1>Bonjour, ${esc(D.atelier.tailleur)}</h1>
-      <button class="hero1" data-act="nouvelleCommande"><span>＋</span>Nouvelle commande</button>
-      <div class="tiles">${tuile('tout')}${tuile('essai')}${tuile('livrer')}<a class="tile ${alertes.length ? 'alerte' : ''}" href="#/stock"><b>${alertes.length}</b><span>Stock bas</span></a></div>
-      <div class="dash"><section><h2>${F[hf][1]}</h2>${liste.length ? `<div class="todol">${liste.map(ligne).join('')}</div>` : `<div class="empty">${hf === 'tout' ? 'Rien en cours.' : 'Aucune.'}</div>`}</section>
-      <aside><h2>Aujourd'hui</h2>${rdvDu(aujourdhui()).length ? `<div class="rvl">${rdvDu(aujourdhui()).map(r => ligneRdv(r)).join('')}</div>` : '<div class="empty">Aucun rendez-vous.</div>'}
-        <a class="btn w" href="#/agenda">${svgI('agenda')} Agenda</a>
-        <h2>Clients récents</h2>${recents.length ? `<div class="recents">${recents.map(c => `<a class="rc" href="#/client/${esc(c.id)}"><i>${esc((c.nom || '?').trim().charAt(0).toUpperCase())}</i><span>${esc(c.nom)}</span></a>`).join('')}</div>` : '<div class="empty">Aucun client.</div>'}
-        <a class="btn w" href="#/clients">Tous les clients</a>
-        ${alertes.length ? `<h2>Stock bas</h2><div class="recents">${alertes.map(t => `<a class="rc" href="#/tissu/${esc(t.id)}"><i class="sw" style="${swatch(t)}"></i><span>${esc(t.nom)}</span></a>`).join('')}</div>` : ''}</aside></div>
+    const etapes = ['Mesures', 'Tissu', 'Patron', 'Coupe', 'Essayage', 'À livrer'], cpt = etapes.map(e => actives.filter(c => ETAPE_ATELIER[c.statut] === e).length), mx = Math.max(1, ...cpt);
+    const heure = new Date().getHours(), salut = heure < 5 || heure >= 18 ? 'Bonsoir' : 'Bonjour';
+    return `<div class="band home"><div class="hhead"><div><p class="kick">${new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'})}</p><h1>${salut}, ${esc(D.atelier.tailleur)}</h1></div>
+      <div class="hacts"><button class="btn" data-act="nouveauClient">${svgI('clients')} Nouveau client</button><button class="btn" data-act="rdvNouveau">${svgI('agenda')} Rendez-vous</button><button class="hero1" data-act="nouvelleCommande">${svgI('plus')}<span>Nouvelle commande</span></button></div></div>
+      <div class="tiles">${tuile('tout', 'ciseaux')}${tuile('essai', 'oeil')}${tuile('livrer', 'tissu')}
+        <a class="tile" href="#/agenda"><em>${svgI('agenda')}</em><b>${semaine.length}</b><span>RDV · 7 jours</span></a>
+        ${ui.pres ? '' : `<div class="tile"><em>${svgI('stock')}</em><b>${money(ca)}</b><span>Commandes validées</span></div>`}
+        <a class="tile ${alertes.length ? 'alerte' : ''}" href="#/stock"><em>${svgI('stock')}</em><b>${alertes.length}</b><span>Tissus en stock bas</span></a></div>
+      <div class="dash"><section>
+        <div class="panel"><div class="phd"><h2>Atelier</h2><small>${actives.length} commande${actives.length > 1 ? 's' : ''} en cours</small></div>
+          <div class="pipe">${etapes.map((e, i) => `<div><span>${e}</span><i><b style="width:${cpt[i] / mx * 100}%"></b></i><em>${cpt[i]}</em></div>`).join('')}</div></div>
+        <div class="panel"><div class="phd"><h2>${F[hf][1]}</h2>${hf !== 'tout' ? '<button class="link" data-act="homeF" data-v="tout">Tout voir</button>' : ''}</div>
+          ${liste.length ? `<div class="todol">${liste.map(ligne).join('')}</div>` : `<div class="vide">${svgI('ciseaux')}<p>${hf === 'tout' ? 'Aucune commande en cours.' : 'Aucune pour le moment.'}</p>${hf === 'tout' ? '<button class="btn p" data-act="nouvelleCommande">Créer une commande</button>' : ''}</div>`}</div>
+      </section><aside>
+        <div class="panel"><div class="phd"><h2>7 prochains jours</h2><a class="link" href="#/agenda">Agenda</a></div>
+          ${semaine.length ? `<div class="rvl">${semaine.slice(0, 6).map(r => ligneRdv(r, r.debut.slice(0, 10) !== auj)).join('')}</div>` : `<div class="vide">${svgI('agenda')}<p>Aucun rendez-vous prévu.</p><button class="btn" data-act="rdvNouveau">Planifier un rendez-vous</button></div>`}</div>
+        <div class="panel"><div class="phd"><h2>Clients récents</h2><a class="link" href="#/clients">Tous</a></div>
+          ${recents.length ? `<div class="recents">${recents.map(c => `<a class="rc" href="#/client/${esc(c.id)}"><i>${esc((c.nom || '?').trim().charAt(0).toUpperCase())}</i><span>${esc(c.nom)}</span></a>`).join('')}</div>` : '<div class="vide"><p>Aucun client.</p></div>'}</div>
+        ${alertes.length ? `<div class="panel"><div class="phd"><h2>Stock bas</h2><a class="link" href="#/stock">Stock</a></div><div class="recents">${alertes.map(t => `<a class="rc" href="#/tissu/${esc(t.id)}"><i class="sw" style="${swatch(t)}"></i><span>${esc(t.nom)}</span></a>`).join('')}</div></div>` : ''}
+      </aside></div>
       ${vieille ? `<p class="note">${sv ? 'Dernière sauvegarde le ' + dateFr(sv) + '.' : 'Aucune sauvegarde.'} <button class="link" data-act="sauver">Sauvegarder</button></p>` : ''}</div>`;
   }
 
@@ -201,7 +218,7 @@
     const d0 = new Date(j + 'T12:00'), lundi = ajoutJours(j, -((d0.getDay() + 6) % 7));
     const jours = [...Array(7)].map((_, i) => ajoutJours(lundi, i));
     const liste = rdvDu(j), suite = D.rdv.filter(r => r.debut.slice(0, 10) > j && !r.fait).sort((a, b) => a.debut.localeCompare(b.debut)).slice(0, 8);
-    return `<div class="band agenda"><div class="hrow"><h1>Agenda</h1><button class="btn p big" data-act="rdvNouveau">＋ Rendez-vous</button></div>
+    return `<div class="band agenda"><div class="hrow"><h1>Agenda</h1><button class="btn p big" data-act="rdvNouveau">${svgI('plus')} Rendez-vous</button></div>
       <div class="week"><button class="ibtn" data-act="agSem" data-v="-7" aria-label="Semaine précédente">‹</button>
         ${jours.map(x => { const n = rdvDu(x).length, dd = new Date(x + 'T12:00'); return `<button class="day ${x === j ? 'on' : ''} ${x === auj ? 'auj' : ''}" data-act="agJour" data-v="${x}"><small>${dd.toLocaleDateString('fr-FR', {weekday: 'short'}).replace('.', '')}</small><b>${dd.getDate()}</b><i>${n ? '•'.repeat(Math.min(n, 3)) : ''}</i></button>`; }).join('')}
         <button class="ibtn" data-act="agSem" data-v="7" aria-label="Semaine suivante">›</button></div>
@@ -229,7 +246,7 @@
   // ---------- E4 Clients ----------
   function vClients() {
     const q = ui.q.toLowerCase(), list = D.clients.filter(c => !q || (c.nom + ' ' + c.tel + ' ' + c.email).toLowerCase().includes(q)).sort((a, b) => a.nom.localeCompare(b.nom));
-    return `<div class="band"><div class="hrow"><h1>Clients</h1><button class="btn p big" data-act="nouveauClient">＋ Nouveau client</button></div>
+    return `<div class="band"><div class="hrow"><h1>Clients</h1><button class="btn p big" data-act="nouveauClient">${svgI('plus')} Nouveau client</button></div>
       <input class="search" id="q" placeholder="Rechercher un nom, un téléphone…" value="${esc(ui.q)}" aria-label="Rechercher">
       <div class="grid3">${list.map(c => { const cs = D.commandes.filter(x => x.client === c.id), last = cs.sort((a, b) => b.cree.localeCompare(a.cree))[0];
         return `<a class="card cl" href="#/client/${esc(c.id)}"><b>${esc(c.nom)}</b><small>${esc(c.tel || '—')}</small><small>${cs.length} commande(s)${last ? ' · ' + esc(last.statut) : ''}</small></a>`; }).join('') || '<div class="empty">Aucun client.</div>'}</div></div>`;
@@ -239,14 +256,14 @@
     const prises = D.mesures.filter(m => m.client === id).sort((a, b) => b.date.localeCompare(a.date)), cmds = D.commandes.filter(x => x.client === id).sort((a, b) => b.cree.localeCompare(a.cree));
     const codes = C.MESURES.filter(m => prises.some(p => num(p.v[m.k])));
     return `<div class="band"><div class="hrow"><div><p class="kick">Fiche client</p><h1>${esc(c.nom || 'Nouveau client')}</h1></div>
-      <div class="acts"><button class="btn p big" data-act="nouvelleCmd" data-id="${esc(id)}">＋ Nouvelle commande</button><a class="btn big" href="#/mesures/${esc(id)}">Prendre les mesures</a></div></div>
+      <div class="acts"><button class="btn p big" data-act="nouvelleCmd" data-id="${esc(id)}">${svgI('plus')} Nouvelle commande</button><a class="btn big" href="#/mesures/${esc(id)}">Prendre les mesures</a></div></div>
       <div class="cols2"><section class="card pad"><h2>Coordonnées</h2>
         <div class="form">${[['nom', 'Nom et prénom'], ['tel', 'Téléphone', 'tel'], ['email', 'E-mail (facultatif)', 'email']].map(([k, n, t]) => `<label>${n}<input data-cl="${k}" type="${t || 'text'}" value="${esc(c[k])}"></label>`).join('')}
         <label class="w">Morphologie <small>(épaules tombantes, cambrure, ventre…)</small><textarea data-cl="morpho" rows="2">${esc(c.morpho)}</textarea></label>
         <label class="w">Notes<textarea data-cl="notes" rows="2">${esc(c.notes)}</textarea></label>
         <label class="chk w"><input type="checkbox" data-act="consent" data-id="${esc(id)}" ${c.consentement ? 'checked' : ''}> Le client accepte que ses coordonnées et ses mesures soient enregistrées ${OU}${c.consentement ? ' <small>(depuis le ' + dateFr(c.consentement) + ')</small>' : ''}.</label></div>
         <p class="small">Droit de suppression : <button class="link danger" data-act="supprClient" data-id="${esc(id)}">supprimer ce client et toutes ses mesures</button>.</p></section>
-      <section><div class="chead"><h2>Rendez-vous</h2><button class="btn" data-act="rdvNouveau" data-cl="${esc(id)}">＋ Rendez-vous</button></div>${rdvClient(id).length ? `<div class="rvl">${rdvClient(id).map(r => ligneRdv(r, true)).join('')}</div>` : '<div class="empty">Aucun rendez-vous à venir.</div>'}
+      <section><div class="chead"><h2>Rendez-vous</h2><button class="btn" data-act="rdvNouveau" data-cl="${esc(id)}">${svgI('plus')} Rendez-vous</button></div>${rdvClient(id).length ? `<div class="rvl">${rdvClient(id).map(r => ligneRdv(r, true)).join('')}</div>` : '<div class="empty">Aucun rendez-vous à venir.</div>'}
       <h2>Commandes</h2>${cmds.length ? `<div class="ordl">${cmds.map(x => { const m = modele(x.modele); return `<a class="ord" href="#/cmd/${esc(x.id)}"><span class="sw" style="${swatch(tissu(x.tissu))}"></span><span><b>${esc(x.id)}</b><small>${esc(m ? m.nom : 'modèle à choisir')} · ${dateFr(x.cree)}</small></span>${statutPill(x.statut)}</a>`; }).join('')}</div>` : '<div class="empty">Aucune commande.</div>'}
       <h2>Historique des mesures</h2>${prises.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Mesure</th>${prises.map(p => `<th>${dateFr(p.date)}<small>${esc(p.auteur || '')}</small></th>`).join('')}</tr></thead>
         <tbody>${prises.some(p => p.morpho) ? `<tr><td>Silhouette</td>${prises.map(p => `<td class="small">${esc(morphoTexte(p.morpho)) || '—'}</td>`).join('')}</tr>` : ''}${codes.map(m => `<tr><td>${m.n}</td>${prises.map(p => `<td class="n">${num(p.v[m.k]) ? f1(p.v[m.k]) : '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">Aucune prise de mesures.</div>'}</section></div></div>`;
@@ -620,7 +637,7 @@
 
   // ---------- E10 Stock ----------
   function vStock() {
-    return `<div class="band"><div class="hrow"><h1>Tissus et stock</h1><button class="btn p big" data-act="nouveauTissu">＋ Nouveau tissu</button></div>
+    return `<div class="band"><div class="hrow"><h1>Tissus et stock</h1><button class="btn p big" data-act="nouveauTissu">${svgI('plus')} Nouveau tissu</button></div>
       <div class="tscroll"><table class="tbl stock"><thead><tr><th></th><th>Tissu</th><th>Laize</th><th>Motif</th><th>Rouleaux</th><th class="n">Restant</th><th class="n">Réservé</th><th class="n">Disponible</th><th class="n">Vente / achat</th></tr></thead><tbody>
       ${D.tissus.map(t => { const s = S.stockTissu(t.id), bas = s.dispo < (+t.seuil || 0);
         return `<tr data-act="ouvrirTissu" data-id="${esc(t.id)}" class="clk"><td><span class="sw sm" style="${swatch(t)}"></span></td><td><b>${esc(t.nom)}</b><br><small>${esc(t.ref)} · ${esc(t.composition)}</small></td><td>${t.laize} cm</td><td>${esc(t.motif)}${t.raccord ? ' · ' + t.raccord + ' cm' : ''}${t.sens ? ' · sens' : ''}</td>
@@ -661,7 +678,7 @@
         <button class="btn w" data-act="changerPin">Changer le code ${WEB ? 'du tailleur' : 'PIN'}</button></section>
       ${WEB && ui.compte ? vCompte() : ''}
       <section><div class="card pad"><h2>Modèles du magazine</h2><div class="ordl">${D.modeles.map(m => `<a class="ord" href="#/reglages/modele/${esc(m.id)}">${dessin(m, null, null, 'sw')}<span><b>${esc(m.nom)}</b><small>${esc(C.TYPES.find(t => t.id === m.type)?.n)} · façon ${money(m.facon)}${m.actif === false ? ' · retiré' : ''}</small></span></a>`).join('')}</div>
-        <button class="btn p w" data-act="nouveauModele">＋ Nouveau modèle</button></div>
+        <button class="btn p w" data-act="nouveauModele">${svgI('plus')} Nouveau modèle</button></div>
         <div class="card pad"><h2>${WEB ? 'Copie des données' : 'Sauvegarde'}</h2>${WEB ? '<p>Vos données sont enregistrées en ligne, sur votre compte. Vous pouvez aussi en garder une copie sur cet appareil.</p>' : `<p>Dernière sauvegarde : ${a.sauvegarde ? dateFr(a.sauvegarde) + ' à ' + heureFr(a.sauvegarde) : 'jamais'}. ${bridge() ? 'Sauvegarde automatique chaque jour dans Téléchargements/Triza.' : ''}</p>`}
         <div class="acts"><button class="btn p" data-act="sauver">Exporter toutes les données</button><label class="btn">Importer une sauvegarde<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
         <p class="small">L'export contient les clients, les mesures, les commandes, le stock et les photos, dans un seul fichier.</p>
@@ -740,7 +757,7 @@
   function modalChoixClient(modeleId) {
     const cl = [...D.clients].sort((a, b) => (b.modifie || b.cree || '').localeCompare(a.modifie || a.cree || ''));
     ui.modal = `<h2>Pour qui ?</h2>
-      ${cl.length ? `<button class="btn big w" id="ncTog" data-act="ncMontrer">＋ Nouveau client</button>` : ''}
+      ${cl.length ? `<button class="btn big w" id="ncTog" data-act="ncMontrer">${svgI('plus')} Nouveau client</button>` : ''}
       <div class="ncbox" id="ncbox" ${cl.length ? 'hidden' : ''}><div class="form"><label class="w">Nom et prénom<input id="ncNom"></label><label>Téléphone<input id="ncTel" type="tel"></label>
       <label class="chk w"><input type="checkbox" id="ncOk"> Le client accepte que ses coordonnées et ses mesures soient enregistrées ${OU}.</label></div>
       <button class="btn p big w" data-act="pourNouveau" data-m="${esc(modeleId || '')}">Créer et continuer ›</button></div>
