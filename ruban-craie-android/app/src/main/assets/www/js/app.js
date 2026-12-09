@@ -179,6 +179,7 @@
     const heure = new Date().getHours(), salut = heure < 5 || heure >= 18 ? 'Bonsoir' : 'Bonjour';
     return `<div class="band home"><div class="hhead"><div><p class="kick">${new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'})}</p><h1>${salut}, ${esc(D.atelier.tailleur)}</h1></div>
       <div class="hacts"><button class="btn" data-act="nouveauClient">${svgI('clients')} Nouveau client</button><button class="btn" data-act="rdvNouveau">${svgI('agenda')} Rendez-vous</button><button class="hero1" data-act="nouvelleCommande">${svgI('plus')}<span>Nouvelle commande</span></button></div></div>
+      ${(() => { const tard = actives.filter(c => c.evenement && (c.livraison || ajoutJours(aujourdhui(), 7 * (D.atelier.delai || 4))) > c.evenement); return tard.length ? `<div class="alerte">${tard.map(c => `<a href="#/cmd/${esc(c.id)}/recap"><b>${esc(client(c.client)?.nom || 'Client')}</b> : livraison prévue après l'événement du ${esc(jourLong(c.evenement).toLowerCase())}</a>`).join('')}</div>` : ''; })()}
       <div class="tiles">${tuile('tout', 'ciseaux')}${tuile('essai', 'oeil')}${tuile('livrer', 'tissu')}
         <a class="tile" href="#/agenda"><em>${svgI('agenda')}</em><b>${semaine.length}</b><span>RDV · 7 jours</span></a>
         ${ui.pres ? '' : `<div class="tile"><em>${svgI('stock')}</em><b>${money(ca)}</b><span>Commandes validées</span></div>`}
@@ -455,7 +456,7 @@
     const v = M.v, carte = (k, n) => { const x = num(v[k]); const [e, d] = x ? String(x).split('.') : ['—']; return `<button class="mcarte" data-act="mesAller" data-k="${k}"><span>${n}${x ? `<i class="${M.est.includes(k) ? 'es' : 'ru'}">${M.est.includes(k) ? 'estimée' : 'au ruban'}</i>` : ''}</span><b>${e}${d ? `<small>,${d}</small>` : ''}${x ? ' cm' : ''}</b></button>`; };
     return `<div class="profil estime"><div class="pres2"><div><h2>Mensurations estimées de ${prenom}</h2>
       <p class="tip">${esc([mo.taille && mo.taille + ' cm', mo.poids && mo.poids + ' kg', mo.age && mo.age + ' ans'].filter(Boolean).join(' · '))}. ${M.est.length < C.mesuresPour(M.pcs).length ? ' Les mesures déjà prises au ruban sont gardées.' : ''} Touchez une carte pour corriger.</p>
-      <div class="mcartes">${carte('brasLong', 'Longueur bras')}${carte('carrureDos', 'Carrure dos')}${carte('poitrine', 'Poitrine')}${carte('taille', 'Ventre')}${carte('bassin', 'Hanches')}<button class="mcarte plus" data-act="mesNav" data-v="1"><span>Voir plus</span><b>→</b></button></div></div>
+      <div class="mcartes">${carte('brasLong', 'Longueur bras')}${carte('carrureDos', 'Carrure dos')}${carte('poitrine', 'Poitrine')}${carte('taille', 'Taille')}${carte('ventre', 'Ventre')}${carte('bassin', 'Hanches')}<button class="mcarte plus" data-act="mesNav" data-v="1"><span>Voir plus</span><b>→</b></button></div></div>
       ${corpsPoints('grand')}</div>
       <h3 class="affine">Affiner la silhouette</h3>
       ${MORPHO.map(g => `<h3>${g.n}</h3><div class="mochoix">${g.v.map((x, i) => `<button class="${(mo[g.k] || g.v[1]) === x ? 'on' : ''}" data-act="morpho" data-k="${g.k}" data-v="${esc(x)}" aria-pressed="${(mo[g.k] || g.v[1]) === x}">${morphoSvg(g.k, i)}<span>${esc(x)}</span></button>`).join('')}</div>`).join('')}
@@ -507,7 +508,7 @@
   function mesValide() { // enregistre la saisie en cours dans ui.mes.v
     const M = ui.mes; if (!M || M.saisie === '') return;
     const list = C.mesuresPour(M.pcs), x = list[M.i]; if (!x) return;
-    const v = num(M.saisie); if (v) M.v[x.k] = v; else delete M.v[x.k];
+    const v = num(M.saisie); if (v) { M.v[x.k] = v; if (M.est) M.est = M.est.filter(k => k !== x.k); } else delete M.v[x.k];
     M.saisie = '';
   }
   function mesTouche(k) {
@@ -520,7 +521,7 @@
     else if (s.includes(',')) return; // demi-centimètre au plus
     else if (s.length < 3) s = (s === '0' ? '' : s) + k;
     M.saisie = s || '';
-    if (!s) { delete M.v[x.k]; M.saisie = ''; } else M.v[x.k] = num(s);
+    if (!s) { delete M.v[x.k]; M.saisie = ''; } else { M.v[x.k] = num(s); if (M.est) M.est = M.est.filter(e => e !== x.k); }
     M.saisie = '';
     render();
   }
@@ -558,10 +559,10 @@
     const tard = c.evenement && liv > c.evenement;
     const champ = (k, n, type, v, extra = '') => `<label>${n}<input type="${type}" data-cf="${k}" data-id="${esc(c.id)}" value="${esc(v ?? '')}" ${extra}></label>`;
     return `<div class="conds"><ul class="cond">
-        <li>${svgI('agenda')}<span><b>Livraison ${valide || c.livraison ? 'prévue le ' + esc(jourLong(liv).toLowerCase()) : `en ${sem} semaines environ`}</b><small>${ess} essayage${ess > 1 ? 's' : ''} : après la coupe, puis avant la finition</small></span></li>
-        <li>${svgI('stock')}<span><b>Acompte ${money(ac)} à la commande</b><small>Solde ${money(Math.max(0, prix - ac))} à la livraison</small></span></li>
-        ${c.evenement ? `<li class="${tard ? 'ko' : ''}">${svgI('oeil')}<span><b>Événement le ${esc(jourLong(c.evenement).toLowerCase())}</b><small>${tard ? 'Attention : la livraison prévue est après l’événement.' : 'Le costume sera prêt à temps.'}</small></span></li>` : ''}</ul>
-      <div class="form condf">${champ('evenement', 'Date de l’événement (mariage…)', 'date', c.evenement)}${ui.pres ? '' : champ('livraison', 'Date de livraison', 'date', liv) + champ('prixConvenu', 'Prix convenu (€)', 'number', c.prixConvenu || prix, 'inputmode="decimal" min="0"') + champ('acompte', 'Acompte versé (€)', 'number', ac, 'inputmode="decimal" min="0"')}</div></div>`;
+        <li>${svgI('agenda')}<span><b>Livraison ${valide || c.livraison ? 'prévue le ' + esc(jourLong(liv).toLowerCase()) : `vers le ${esc(jourLong(liv).toLowerCase())}`}</b><small>${valide || c.livraison ? '' : `Soit ${sem} semaines environ. `}${ess} essayage${ess > 1 ? 's' : ''} : après la coupe, puis avant la finition</small></span></li>
+        <li>${svgI('stock')}<span><b>Acompte ${money(ac)} ${c.acompteRecu ? 'versé' : 'à la commande'}</b><small>Solde ${money(Math.max(0, prix - ac))} à la livraison</small></span></li>
+        ${c.evenement ? `<li class="${tard && !ui.pres ? 'ko' : ''}">${svgI('oeil')}<span><b>Événement le ${esc(jourLong(c.evenement).toLowerCase())}</b><small>${!tard ? 'Le costume sera prêt à temps.' : ui.pres ? 'Votre tailleur va organiser un calendrier resserré pour que tout soit prêt à temps.' : 'Attention : la livraison prévue est après l’événement. Avancez la date de livraison.'}</small></span></li>` : ''}</ul>
+      <div class="form condf">${champ('evenement', 'Date de l’événement (mariage…)', 'date', c.evenement)}${ui.pres ? '' : champ('livraison', 'Date de livraison', 'date', liv) + champ('prixConvenu', 'Prix convenu (€)', 'number', c.prixConvenu || prix, 'inputmode="decimal" min="0"') + champ('acompte', 'Acompte demandé (€)', 'number', ac, 'inputmode="decimal" min="0"') + `<label class="chk"><input type="checkbox" data-cf="acompteRecu" data-id="${esc(c.id)}" ${c.acompteRecu ? 'checked' : ''}> Acompte encaissé${c.acompteRecu ? ' le ' + esc(dateFr(c.acompteRecu)) : ''}</label>`}</div></div>`;
   }
   function pdfA4(dessine) {
     const P = window.Patron.bas, PT = P.PT, H = 29.7, pages = []; let s = [];
@@ -587,23 +588,26 @@
     const ctx = K.contexte(c), m = ctx.modele, t = tissu(c.tissu), cl = client(c.client), opts = C.optionsPour(ctx.pcs);
     const pr = t && m ? K.prix(c.metrageRetenu || K.metrage(ctx, t).metres, t, m, D.atelier, c.options) : {client: 0}, prix = c.prixConvenu || pr.client;
     const ac = c.acompte ?? Math.round(prix * (D.atelier.acompteTaux ?? 30) / 100), liv = c.livraison || ajoutJours(aujourdhui(), 7 * (D.atelier.delai || 4)), ess = D.atelier.essayages ?? 2;
+    const jourAn = j => { const x = new Date(j + 'T12:00').toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}); return x.charAt(0).toUpperCase() + x.slice(1); };
+    const sups = opts.map(o => [o, c.options?.[o.k] || o.v[0]]).filter(([o, v]) => (o.px || {})[v]);
     return pdfA4(d => {
       enteteA4(d, fiche ? 'FICHE DE TRAVAIL' : 'BON DE COMMANDE', c);
       let y = 4.5; const sect = n => { d.t(1.6, y, 8, n.toUpperCase(), {bold: true, grey: true}); y += .55; };
       sect('Client'); d.t(1.6, y, 12, cl ? cl.nom : '—', {bold: true}); d.t(1.6, y + .55, 9.5, [cl?.tel, cl?.email].filter(Boolean).join(' · '), {grey: true});
       d.t(11, y - .55, 8, 'DATES', {bold: true, grey: true});
-      [['Commande', dateFr(c.valide || c.cree)], ['Événement', c.evenement ? jourLong(c.evenement) : '—'], ['Livraison prévue', jourLong(liv)]].forEach(([a, b], i) => { d.t(11, y + i * .5, 9.5, a, {grey: true}); d.t(14.2, y + i * .5, 9.5, b, {bold: true}); });
+      [['Commande', dateFr(c.valide || c.cree)], ['Événement', c.evenement ? jourAn(c.evenement) : '—'], ['Livraison prévue', jourAn(liv)]].forEach(([a, b], i) => { d.t(11, y + i * .5, 9.5, a, {grey: true}); d.t(14.2, y + i * .5, 9.5, b, {bold: true}); });
       y += 2.1; d.l(1.6, y - .5, 19.4, y - .5);
       sect('Article'); d.t(1.6, y, 13, m ? m.nom : 'Modèle à choisir', {bold: true}); d.t(1.6, y + .55, 9.5, [C.TYPES.find(x => x.id === m?.type)?.n, m?.coupe].filter(Boolean).join(' · '), {grey: true});
       y += 1.3;
-      opts.forEach((o, i) => { const col = i % 2, yy = y + Math.floor(i / 2) * .5; d.t(1.6 + col * 9, yy, 9.5, o.n, {grey: true}); d.t(6 + col * 9, yy, 9.5, (o.k === 'monogramme' && c.monogramme && c.options?.monogramme === 'Avec' ? 'Avec : ' + c.monogramme : c.options?.[o.k] || o.v[0]), {bold: true}); });
+      opts.forEach((o, i) => { const col = i % 2, yy = y + Math.floor(i / 2) * .5; d.t(1.6 + col * 9.2, yy, 9, o.n.replace(/ \(.*\)$/, ''), {grey: true}); d.t(10.2 + col * 9.2, yy, 9, (o.k === 'monogramme' && c.monogramme && c.options?.monogramme === 'Avec' ? 'Avec : ' + c.monogramme : c.options?.[o.k] || o.v[0]), {bold: true, right: true}); });
       y += Math.ceil(opts.length / 2) * .5 + .3;
       d.t(1.6, y, 9.5, 'Tissu', {grey: true}); d.t(6, y, 9.5, t ? `${t.nom}${t.composition ? ' · ' + t.composition : ''}` : '—', {bold: true});
       if (fiche) { y += .5; d.t(1.6, y, 9.5, 'Métrage retenu', {grey: true}); d.t(6, y, 9.5, (c.metrageRetenu ? f1(c.metrageRetenu) + ' m' : '—') + (c.rouleau ? ' · rouleau ' + c.rouleau : ''), {bold: true}); }
       y += 1.1; d.l(1.6, y - .5, 19.4, y - .5);
       if (!fiche) {
         sect('Montants');
-        [['Prix convenu', money(prix)], ['Acompte versé à la commande', money(ac)], ['Solde à la livraison', money(Math.max(0, prix - ac))]].forEach(([a, b], i) => { if (i === 2) d.r(1.6, y + i * .62 - .42, 17.8, .6, .95); d.t(1.9, y + i * .62, 10.5, a, {bold: i === 2}); d.t(19.1, y + i * .62, 10.5, b, {bold: true, right: true}); });
+        if (sups.length) { sups.forEach(([o, v]) => { d.t(1.9, y, 9, `dont option ${o.n.replace(/ \(.*\)$/, '').toLowerCase()} : ${v}`, {grey: true}); d.t(19.1, y, 9, '+' + money(o.px[v]), {grey: true, right: true}); y += .48; }); y += .2; }
+        [['Prix convenu', money(prix)], [c.acompteRecu ? 'Acompte versé le ' + dateFr(c.acompteRecu) : 'Acompte demandé à la commande', money(ac)], ['Solde à la livraison', money(Math.max(0, prix - ac))]].forEach(([a, b], i) => { if (i === 2) d.r(1.6, y + i * .62 - .42, 17.8, .6, .95); d.t(1.9, y + i * .62, 10.5, a, {bold: i === 2}); d.t(19.1, y + i * .62, 10.5, b, {bold: true, right: true}); });
         y += 2.4;
         sect('Conditions');
         coupe(`Délai indicatif de ${D.atelier.delai || 4} semaines à compter de la prise de mesures, avec ${ess} essayage${ess > 1 ? 's' : ''} (après la coupe, puis avant la finition). Les retouches d'ajustement liées aux essayages sont comprises. L'acompte reste acquis en cas d'annulation une fois le tissu coupé. Le solde est dû à la livraison.`, 128).forEach(l => { d.t(1.6, y, 9, l, {grey: true}); y += .45; });
@@ -611,14 +615,16 @@
         d.box(1.6, y, 8.6, 3); d.box(10.8, y, 8.6, 3); d.t(1.9, y + .55, 9, 'Le client (lu et approuvé)', {grey: true}); d.t(11.1, y + .55, 9, "L'atelier", {grey: true});
       } else {
         sect('Mesures (cm)'); const v = ctx.mes, list = C.mesuresPour(ctx.pcs).filter(x => num(v[x.k]));
-        list.forEach((x, i) => { const col = i % 2, yy = y + Math.floor(i / 2) * .52; if (Math.floor(i / 2) % 2 === 0) d.r(1.6 + col * 9.1, yy - .38, 8.7, .52, .965); d.t(1.8 + col * 9.1, yy, 9.5, x.n); d.t(10.1 + col * 9.1, yy, 9.5, f1(v[x.k]), {bold: true, right: true}); });
+        list.forEach((x, i) => { const col = i % 2, yy = y + Math.floor(i / 2) * .52; if (Math.floor(i / 2) % 2 === 0) d.r(1.6 + col * 9.1, yy - .38, 8.7, .52, .965); d.t(1.8 + col * 9.1, yy, 9.5, x.n); const es = (ctx.prise?.estimees || []).includes(x.k); d.t(10.1 + col * 9.1, yy, 9.5, f1(v[x.k]) + (es ? ' *' : ''), {bold: true, right: true, rouge: es}); });
+        if ((ctx.prise?.estimees || []).some(k => list.some(x => x.k === k))) { y += Math.ceil(list.length / 2) * .52 + .1; d.t(1.6, y, 8.5, '* Mesure estimée (profil corporel), non prise au ruban : à vérifier avant la coupe.', {rouge: true}); y -= Math.ceil(list.length / 2) * .52 - .45; }
         y += Math.ceil(list.length / 2) * .52 + .35;
         const mo = morphoTexte(ctx.prise?.morpho); if (mo) { d.t(1.6, y, 9.5, 'Silhouette : ' + mo, {grey: true}); y += .5; }
         const ais = Object.entries(ctx.ais || {}).filter(([, a]) => +a); if (ais.length) { d.t(1.6, y, 9.5, 'Aisances : ' + ais.map(([k, a]) => k + ' ' + f1(a) + ' cm').join(', '), {grey: true}); y += .5; }
         if (ctx.prise?.commentaire) { coupe('Note : ' + ctx.prise.commentaire, 105).forEach(l => { d.t(1.6, y, 9.5, l, {grey: true}); y += .45; }); }
         y += .5; d.l(1.6, y - .5, 19.4, y - .5);
         sect('Essayages');
-        for (let i = 0; i < ess && y < 26; i++) { d.box(1.6, y - .2, 17.8, 2.6); d.t(1.9, y + .35, 9.5, `Essayage ${i + 1} · date : ............................`, {bold: true}); d.t(1.9, y + .95, 9, 'Corrections :', {grey: true}); y += 2.9; }
+        const essais = c.essais || [];
+        for (let i = 0; i < Math.max(ess, essais.length) && y < 26; i++) { const e = essais[i] || {}; d.box(1.6, y - .2, 17.8, 2.6); d.t(1.9, y + .35, 9.5, `Essayage ${i + 1} · date : ${e.date ? jourAn(e.date) : '............................'}${e.fait ? ' · fait' : ''}`, {bold: true}); d.t(1.9, y + .95, 9, 'Corrections :', {grey: true}); coupe(e.notes || '', 95).slice(0, 3).forEach((l, j) => d.t(4.2, y + .95 + j * .45, 9, l)); y += 2.9; }
       }
       d.t(10.5, 28.9, 7.5, `${D.atelier.nom || 'Atelier'} · ${c.id}`, {mid: true, grey: true});
     });
@@ -867,13 +873,13 @@
     const cq = $('cfgQ'); if (cq) cq.oninput = () => { ui.cfgQ = cq.value; render(); const n = $('cfgQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
     const q = $('q'); if (q) q.oninput = () => { ui.q = q.value; render(); const n = $('q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
     document.querySelectorAll('[data-cl]').forEach(i => i.onchange = () => { S.maj('clients', p[1], {[i.dataset.cl]: i.value.trim()}); if (i.dataset.cl === 'nom') render(); });
-    document.querySelectorAll('[data-at]').forEach(i => i.onchange = () => { const k = i.dataset.at, n = ['traceur', 'couture', 'marge', 'lisiere', 'delai', 'acompteTaux', 'essayages'].includes(k) ? (num(i.value) || 0) : i.value; S.majAtelier({[k]: n}); toast('Réglage enregistré.'); render(); });
+    document.querySelectorAll('[data-at]').forEach(i => i.onchange = () => { const k = i.dataset.at, BORNES = {delai: [1, 52], acompteTaux: [0, 100], essayages: [0, 6], marge: [0, 100], couture: [0, 5], lisiere: [0, 10]}; let n = ['traceur', 'couture', 'marge', 'lisiere', 'delai', 'acompteTaux', 'essayages'].includes(k) ? (num(i.value) || 0) : i.value; if (BORNES[k] && (n < BORNES[k][0] || n > BORNES[k][1])) { toast(`Valeur hors limites : entre ${BORNES[k][0]} et ${BORNES[k][1]}.`); render(); return; } S.majAtelier({[k]: n}); toast('Réglage enregistré.'); render(); });
     document.querySelectorAll('[data-ais]').forEach(i => i.onchange = () => { const c = S.get('commandes', p[1]); const v = String(i.value).trim().replace(',', '.'); S.maj('commandes', c.id, {aisances: {...(c.aisances || {}), [i.dataset.ais]: v === '' ? undefined : +v || 0}}); });
     document.querySelectorAll('details[data-act-toggle]').forEach(d => d.ontoggle = () => { ui[d.dataset.actToggle] = d.open; });
     const mq = $('mq'); if (mq) mq.oninput = () => { const v = mq.value.toLowerCase().trim(); document.querySelectorAll('[data-q]').forEach(b => b.hidden = !!v && !b.dataset.q.includes(v)); };
     document.querySelectorAll('.curs input').forEach(r => r.oninput = () => { r.dataset.touche = 1; $('o-' + r.id.slice(3)).textContent = r.value + ' ' + r.dataset.u; });
     document.querySelectorAll('[data-es]').forEach(i => i.onchange = () => { const c = S.get('commandes', i.dataset.id), es = [...(c.essais || [])], k = i.dataset.es; es[+i.dataset.i] = {...es[+i.dataset.i], [k]: k === 'fait' ? i.checked : i.value}; S.maj('commandes', c.id, {essais: es}); if (k === 'fait') render(); });
-    document.querySelectorAll('[data-cf]').forEach(i => i.onchange = () => { const v = i.type === 'number' ? (num(i.value) || null) : (i.value || null); S.maj('commandes', i.dataset.id, {[i.dataset.cf]: v}); render(); });
+    document.querySelectorAll('[data-cf]').forEach(i => i.onchange = () => { const v = i.type === 'checkbox' ? (i.checked ? new Date().toISOString() : null) : i.type === 'number' ? (num(i.value) || null) : (i.value || null); S.maj('commandes', i.dataset.id, {[i.dataset.cf]: v}); render(); });
     const com = $('mescom'); if (com) com.oninput = () => ui.mes.com = com.value;
     document.querySelectorAll('[data-pat]').forEach(i => i.onchange = () => { const k = i.dataset.pat; ui.pat[k] = k === 'sortie' ? i.value : num(i.value) || (k === 'pinces' || k === 'revers' ? 0 : ui.pat[k]); render(); });
     const imp = $('imp'); if (imp) imp.onchange = async () => { const f = imp.files[0]; if (!f) return; if (!confirm('Remplacer toutes les données de la tablette par cette sauvegarde ?')) return;
@@ -1000,6 +1006,14 @@
       if (ui.pres) { rendreTablette('Votre commande est prête', 'Votre tailleur va la relire avec vous et la valider.', () => { go('cmd/' + id + '/recap'); }); return; }
       const c = S.get('commandes', id), ctx0 = K.contexte(c), manque = C.controles(ctx0.mes, ctx0.pcs).filter(x => x.manque || x.grave);
       if (manque.length) { toast('Mesures incomplètes ou incohérentes pour ce modèle : ' + manque.slice(0, 3).map(x => x.msg.replace(/ : à saisir\./, '')).join(', ') + (manque.length > 3 ? '…' : '') + '.'); go('cmd/' + id + '/mesures'); return; }
+      const oblig = C.mesuresPour(ctx0.pcs).filter(x => !x.opt).map(x => x.k), est = ((ctx0.prise && ctx0.prise.estimees) || []).filter(k => oblig.includes(k));
+      const liv0 = c.livraison || ajoutJours(aujourdhui(), 7 * (D.atelier.delai || 4)), tard = c.evenement && liv0 > c.evenement;
+      if ((est.length || tard) && !e.dataset.ok) {
+        const noms = est.map(k => (C.mesuresPour(ctx0.pcs).find(x => x.k === k) || {}).n).filter(Boolean);
+        ui.modal = `<h2>Avant de valider</h2>${est.length ? `<p class="avert">${noms.length} mesure${noms.length > 1 ? 's' : ''} obligatoire${noms.length > 1 ? 's sont estimées' : ' est estimée'} et non prise${noms.length > 1 ? 's' : ''} au ruban : <b>${esc(noms.slice(0, 6).join(', '))}${noms.length > 6 ? '…' : ''}</b>. Le patron serait tracé sur des valeurs approximatives.</p>` : ''}${tard ? `<p class="avert">La livraison prévue (${esc(jourLong(liv0).toLowerCase())}) tombe <b>après l'événement</b> (${esc(jourLong(c.evenement).toLowerCase())}). Avancez la date de livraison ou prévenez le client.</p>` : ''}
+          <div class="acts">${est.length ? `<button class="btn p" data-act="allerMes" data-id="${esc(id)}">Prendre les mesures au ruban</button>` : ''}<button class="btn ${est.length ? '' : 'p'}" data-act="valider" data-id="${esc(id)}" data-ok="1">Valider quand même</button><button class="btn ghost" data-act="fermer">Annuler</button></div>`;
+        render(); return; }
+      ui.modal = null;
       const t = tissu(c.tissu), b = K.metrage(ctx0, t), m = c.metrageRetenu || b.metres;
       const rl = S.rouleauPour(t.id, m); if (!rl) { toast('Stock insuffisant pour ' + f1(m) + ' m : choisissez un autre tissu.'); return; }
       try { S.reserver(c, rl.id, m); } catch (x) { toast(x.message); return; }
@@ -1012,6 +1026,7 @@
     pdfBon: e => { const c = S.get('commandes', e.dataset.id); toast(sortie(bonPdf(c, false), 'Bon de commande ' + c.id, 'partager', 'A4')); },
     pdfFiche: e => { const c = S.get('commandes', e.dataset.id); toast(sortie(bonPdf(c, true), 'Fiche de travail ' + c.id, 'imprimer', 'A4')); },
     cfgDos: e => { ui.cfgDos = !!e.dataset.v; render(); },
+    allerMes: e => { ui.modal = null; go('cmd/' + e.dataset.id + '/mesures'); },
     cfgMode: e => { ui.cfgIA = !!e.dataset.v; render(); },
     cfgIA: () => { if (ui.cfgIAk) { if (PHOTOS[ui.cfgIAk] && PHOTOS[ui.cfgIAk].err) delete PHOTOS[ui.cfgIAk]; lancerIA(ui.cfgIAk); } },
     aide: e => { ui.aide = ui.aide === e.dataset.k ? null : e.dataset.k; render(); },

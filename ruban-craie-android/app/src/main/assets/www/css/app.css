@@ -608,3 +608,7 @@ input,select,textarea{border-radius:8px;min-height:44px;font-size:15px}
 @media (max-width:900px){.cfgface{transform:none;top:10px}.cfgmode{top:10px}.cfgface button,.cfgmode button{padding:5px 10px;font-size:12px}.iabox{max-width:240px;padding:14px}}
 @media (min-width:901px){.cfgv:has(.cfgmode) .cfgface{top:60px}}
 @media (max-width:900px){.cfgface{left:auto;right:10px}.cfgmode{left:10px;right:auto;transform:none}}
+.avert{background:#fbf1f2;border:1px solid #efd3d8;color:#5b1622;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.45;margin:10px 0}
+.alerte{display:grid;gap:6px;margin:0 0 16px}.alerte a{display:block;background:#fbf1f2;border:1px solid #efd3d8;border-left:3px solid #8e1f33;border-radius:8px;padding:10px 12px;color:#5b1622;text-decoration:none;font-size:14px}
+.condf .chk{display:flex;align-items:center;gap:8px;font-size:14px;align-self:end;min-height:42px}
+.dl{grid-template-columns:fit-content(48%) minmax(0,1fr)}.dl dt,.dl dd{overflow-wrap:anywhere}
