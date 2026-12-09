@@ -306,8 +306,8 @@
   const SANS_VIG = ['epaules', 'monogramme', 'lrevers_'];
   const VUE_DOS = ['fentes', 'gdos', 'coudieres', 'parriere'];
   const CROQUIS = {couleur: 'Blanc', motif: 'uni'}; // tissu blanc : les vignettes ressemblent à des croquis
-  const CADRE = {v: '58 -6 184 250', g: '78 30 144 190', p: '62 196 176 210'}; // vignette recadrée sur la pièce concernée
-  const vignette = (m, opts, pc, dos) => window.Dessin ? window.Dessin.svg(m, opts, CROQUIS, {dos}).replace(/ filter="url\(#[^)]*\)"/g, '').replace('viewBox="0 -44 300 446"', `viewBox="${dos ? (pc === 'g' ? '78 20 144 240' : '64 120 172 160') : CADRE[pc] || '0 -44 300 446'}"`) : '';
+  const CADRE = {v: '67 -6 166 250', g: '85 30 130 190', p: '70 196 160 250'}; // vignette recadrée sur la pièce concernée
+  const vignette = (m, opts, pc, dos) => window.Dessin ? window.Dessin.svg(m, opts, CROQUIS, {dos, vignette: true}).replace(/ filter="url\(#[^)]*\)"/g, '').replace(/viewBox="[^"]*"/, v => dos ? `viewBox="${pc === 'g' ? '85 20 130 240' : '72 120 156 180'}"` : CADRE[pc] ? `viewBox="${CADRE[pc]}"` : v) : '';
   function cfgEtat(m, cmd) {
     if (cmd && cmd.modele === m.id) return {opts: cmd.options, tissu: tissu(cmd.tissu)};
     ui.cfg = ui.cfg || {}; const e = ui.cfg[m.id] = ui.cfg[m.id] || {opts: {...defautsOptions(m)}, tissu: null};
