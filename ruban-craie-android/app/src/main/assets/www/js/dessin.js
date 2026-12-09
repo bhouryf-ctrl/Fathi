@@ -64,7 +64,7 @@
       <ellipse cx="150" cy="392" rx="78" ry="6" fill="rgba(0,0,0,.08)"/>`;
 
     // ---------- pantalon ----------
-    const seul = type === 'pantalon', haut = !!(m && m.tailleHaute);
+    const seul = type === 'pantalon', haut = !!(m && m.tailleHaute), dos = !!cfg.dos;
     const pinces = {'Une pince': 1, 'Deux pinces': 2}[o.pinces] || 0, rev = o.bas === 'Revers 4 cm';
     function pant(y0, large) {
       // y0 : haut visible du pantalon ; large : pantalon vu en entier (pantalon seul)
@@ -92,6 +92,9 @@
         // ceinture
         const ceint = ['M', 150 - w0, y0, 'L', 150, y0, 'L', 150, yc, 'L', 150 - w0 + .5, yc, 'Z'];
         s += tissuSur(ceint) + tissuSur(ceint, true) + trait(['M', 150 - w0 + 1, yc, 'L', 150 + w0 - 1, yc], false, LIGNE, 1.1);
+        if (dos) { s += trait(['M', 150, yc, 'L', 150, yc + 70], false, LIGNE, 1) + deux(['M', 150 - w0 + 14, yc + 22, 'L', 150 - 12, yc + 22], `stroke="${LIGNE}" stroke-width="2" fill="none" opacity=".7"`) + deux(['M', 150 - w0 + 16, yc + 18, 'L', 150 - 14, yc + 18], `stroke="${COUTURE}" stroke-width=".8" fill="none" stroke-dasharray="1.6 1.6"`);
+          if (o.ceinture !== 'Pattes de serrage') s += deux(['M', 148, y0 - 1, 'L', 152, y0 - 1, 'L', 152, yc + 3, 'L', 148, yc + 3, 'Z'], `fill="${remp}" stroke="${LIGNE}" stroke-width=".9"`);
+          return s; }
         s += `<path d="M150 ${y0}L${150 + 9} ${y0}L${150 + 9} ${yc}L150 ${yc}" fill="none" stroke="${LIGNE}" stroke-width="1"/>` + bouton(154, (y0 + yc) / 2, 2.4);
         // braguette
         s += trait(['M', 150, yc, 'L', 150, yc + 46, 'M', 158, yc, 'L', 158, yc + 40, 'Q', 158, yc + 50, 150, yc + 54], false, DETAIL, .9, 'stroke-dasharray="2.2 1.8"');
@@ -184,6 +187,38 @@
     }
 
     if (veste || type === 'gilet') out += tete();
+    if (dos && veste) {
+      out += pant(212, false);
+      out += main(58, 234, 83, 237, false) + main(58, 234, 83, 237, true);
+      out += ombre(['M', 88, 254, 'C', 110, 266, 190, 266, 212, 254], false, 8, .5, 'B');
+      out += manche(false) + manche(true);
+      const taille = cintre ? 96 : 89, ourlet = 254;
+      const dv = ['M', 150, 26, 'C', 138, 27, 116, 36, 84, 47, 'C', 79, 50, 78, 58, 79, 70, 'C', 80, 86, 82, 98, 86, 108, 'C', taille - 4, 140, taille, 165, taille - 1, 182, 'C', taille - 3, 210, 85, 236, 86, ourlet, 'C', 108, ourlet + 5, 130, ourlet + 5, 150, ourlet + 4, 'Z'];
+      out += tissuSur(dv) + tissuSur(dv, true) + `<path d="${d(dv)}" fill="url(#${id}v)" opacity=".5"/><path d="${d(dv, true)}" fill="url(#${id}v)" opacity=".5"/>`;
+      // col, couture milieu dos, coutures de côté-dos
+      out += `<path d="M126 24C138 19 162 19 174 24L171 35C160 30 140 30 129 35Z" fill="${remp}" stroke="${LIGNE}" stroke-width="1"/>` + ombre(['M', 129, 37, 'C', 140, 32, 160, 32, 171, 37], false, 3, .35);
+      out += trait(['M', 150, 34, 'C', 151, 110, cintre ? 147 : 149, 170, 150, ourlet + 4], false, LIGNE, 1);
+      out += trait(['M', 88, 104, 'C', 104, 140, 104, 180, 100, ourlet + 2], false, DETAIL, .9) + trait(['M', 88, 104, 'C', 104, 140, 104, 180, 100, ourlet + 2], true, DETAIL, .9);
+      out += lumiere(['M', 120, 60, 'C', 122, 100, 124, 140, 122, 190], false, 6, .08) + lumiere(['M', 120, 60, 'C', 122, 100, 124, 140, 122, 190], true, 6, .06);
+      // fentes
+      const f = o.fentes || 'Deux fentes';
+      const fente = (x, mi) => `<path d="${d(['M', x, ourlet - 50, 'L', x + 7, ourlet - 43, 'L', x + 7, ourlet + 3, 'L', x, ourlet + 4, 'Z'], mi)}" fill="rgba(0,0,0,.22)"/>` + trait(['M', x, ourlet - 50, 'L', x + 7, ourlet - 43, 'L', x + 7, ourlet + 3], mi, LIGNE, 1.5) + trait(['M', x, ourlet - 50, 'L', x, ourlet + 4], mi, LIGNE, 1.2) + ombre(['M', x + 9, ourlet - 40, 'L', x + 9, ourlet + 2], mi, 3, .4);
+      if (f === 'Une fente') out += fente(150, false);
+      else if (f === 'Deux fentes') out += fente(100, false) + fente(100, true);
+      return out + '</svg>';
+    }
+    if (dos && type === 'gilet') {
+      out += pant(230, false);
+      out += main(66, 236, 86, 238, false) + main(66, 236, 86, 238, true);
+      const ch = ['M', 136, 26, 'C', 118, 34, 100, 38, 88, 46, 'C', 80, 52, 76, 70, 74, 100, 'L', 66, 236, 'L', 86, 238, 'L', 96, 130, 'L', 100, 232, 'L', 150, 236, 'L', 150, 26, 'Z'];
+      out += `<path d="${d(ch)}" fill="url(#${id}c)" stroke="rgba(0,0,0,.28)" stroke-width=".8"/><path d="${d(ch, true)}" fill="url(#${id}c)" stroke="rgba(0,0,0,.28)" stroke-width=".8"/>`;
+      const g = ['M', 136, 28, 'C', 124, 36, 112, 42, 106, 48, 'C', 102, 74, 100, 100, 99, 120, 'C', 99, 160, 100, 200, 100, 236, 'C', 120, 240, 136, 240, 150, 240, 'L', 150, 28, 'Z'];
+      const sat = o.gdos !== 'Même tissu';
+      out += sat ? `<path d="${d(g)}" fill="#4a4c55" stroke="${LIGNE}" stroke-width="1.1"/><path d="${d(g, true)}" fill="#4a4c55" stroke="${LIGNE}" stroke-width="1.1"/><path d="${d(g)}" fill="url(#${id}v)"/><path d="${d(g, true)}" fill="url(#${id}v)"/>` + lumiere(['M', 124, 60, 'C', 126, 120, 128, 180, 126, 230], false, 8, .25) + lumiere(['M', 124, 60, 'C', 126, 120, 128, 180, 126, 230], true, 8, .2)
+        : tissuSur(g) + tissuSur(g, true);
+      out += trait(['M', 150, 30, 'L', 150, 240], false, LIGNE, 1) + `<path d="M108 176L192 176L192 186L108 186Z" fill="${sat ? '#3d3f47' : remp}" stroke="${LIGNE}" stroke-width="1"/>` + `<rect x="145" y="174" width="10" height="14" rx="1" fill="none" stroke="#b9b5ae" stroke-width="1.4"/>`;
+      return out + '</svg>';
+    }
     if (veste) {
       out += pant(212, false);
       out += main(58, 234, 83, 237, false) + main(58, 234, 83, 237, true);

@@ -24,10 +24,10 @@
   const modele = id => S.get('modeles', id), tissu = id => S.get('tissus', id), client = id => S.get('clients', id);
   const photoModele = m => S.urlConnue((m && m.photos || [])[0]) || 'photos/hero.jpg';
   // croquis du modèle, dans le tissu choisi (ou le premier tissu conseillé)
-  const dessin = (m, opts, t, cls = 'ph') => {
+  const dessin = (m, opts, t, cls = 'ph', dos = false) => {
     if (!window.Dessin || !m) return `<div class="${cls}" style="background-image:url('${esc(photoModele(m))}')"></div>`;
     t = t || (m.conseilles || []).map(tissu).find(Boolean) || null;
-    return `<div class="${cls} dessin">${window.Dessin.svg(m, opts || defautsOptions(m), t, {urlTissu: x => S.urlConnue(x.photo)})}</div>`;
+    return `<div class="${cls} dessin">${window.Dessin.svg(m, opts || defautsOptions(m), t, {urlTissu: x => S.urlConnue(x.photo), dos})}</div>`;
   };
   const swatch = t => t ? `background-image:url('${esc(S.urlConnue(t.photo))}')` : '';
   const dernierePrise = clId => D.mesures.filter(x => x.client === clId).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
@@ -304,7 +304,7 @@
   const STYLE_K = ['revers', 'boutons', 'gboutons', 'pinces', 'ceinture'];
   const CROQUIS = {couleur: 'Blanc', motif: 'uni'}; // tissu blanc : les vignettes ressemblent à des croquis
   const CADRE = {v: '58 -6 184 250', g: '78 30 144 190', p: '62 196 176 210'}; // vignette recadrée sur la pièce concernée
-  const vignette = (m, opts, pc) => window.Dessin ? window.Dessin.svg(m, opts, CROQUIS).replace(/ filter="url\(#[^)]*\)"/g, '').replace('viewBox="0 -44 300 446"', `viewBox="${CADRE[pc] || '0 -44 300 446'}"`) : '';
+  const vignette = (m, opts, pc, dos) => window.Dessin ? window.Dessin.svg(m, opts, CROQUIS, {dos}).replace(/ filter="url\(#[^)]*\)"/g, '').replace('viewBox="0 -44 300 446"', `viewBox="${dos ? (pc === 'g' ? '78 20 144 240' : '64 120 172 160') : CADRE[pc] || '0 -44 300 446'}"`) : '';
   function cfgEtat(m, cmd) {
     if (cmd && cmd.modele === m.id) return {opts: cmd.options, tissu: tissu(cmd.tissu)};
     ui.cfg = ui.cfg || {}; const e = ui.cfg[m.id] = ui.cfg[m.id] || {opts: {...defautsOptions(m)}, tissu: null};
@@ -327,7 +327,7 @@
       panneau = `<input class="search" id="cfgQ" placeholder="Rechercher un tissu…" value="${esc(ui.cfgQ || '')}" aria-label="Rechercher un tissu"><p class="cfgn">${list.length} / ${D.tissus.length}</p>
         <div class="cfgtis">${list.map(x => `<button class="${t && t.id === x.id ? 'on' : ''}" data-act="cfgTissu" data-id="${esc(x.id)}" data-m="${esc(m.id)}" data-cmd="${esc(cmdId || '')}"><span class="sw" style="${swatch(x)}"></span><span class="cfgl"><b>${esc(x.nom)}</b>${ui.pres ? '' : `<i>${money(x.prixVente)}/m</i>`}</span><small>${esc(x.composition)} · ${esc(x.motif)}</small></button>`).join('') || '<div class="empty">Aucun tissu.</div>'}</div>`;
     } else panneau = groupes.length ? groupes.map(o => `<h3>${esc(o.n)}${GLOSS[o.k] ? `<button class="aide" data-act="aide" data-k="${o.k}" aria-label="Explication">?</button>` : ''}</h3>${ui.aide === o.k ? `<p class="aidet">${esc(GLOSS[o.k])}</p>` : ''}<div class="cfgo">${o.v.map(v => { const sel = (opts[o.k] || o.v[0]) === v;
-        return `<button class="${sel ? 'on' : ''}" data-act="cfgOpt" data-m="${esc(m.id)}" data-cmd="${esc(cmdId || '')}" data-k="${o.k}" data-v="${esc(v)}" aria-pressed="${sel}"><span class="vg">${vignette(m, {...opts, [o.k]: v}, o.pc)}</span><span>${esc(v)}</span></button>`; }).join('')}</div>`).join('')
+        return `<button class="${sel ? 'on' : ''}" data-act="cfgOpt" data-m="${esc(m.id)}" data-cmd="${esc(cmdId || '')}" data-k="${o.k}" data-v="${esc(v)}" aria-pressed="${sel}"><span class="vg">${vignette(m, {...opts, [o.k]: v}, o.pc, ['fentes', 'gdos'].includes(o.k))}</span><span>${esc(v)}</span></button>`; }).join('')}</div>`).join('')
       : '<div class="empty">Pas d\'option ici pour ce modèle.</div>';
     const pr = prixDepuis(m, t, cmd);
     const suivant = cmd ? `<button class="btn p big cfgnext" data-act="choisirModele" data-id="${esc(m.id)}" data-cmd="${esc(cmdId)}">Suivant ›</button>`
@@ -335,7 +335,7 @@
     return `<div class="cfg">
       <aside class="cfgp">${panneau}</aside>
       <nav class="cfgt" aria-label="Personnaliser">${[['tissu', 'Tissu', 'tissu'], ['style', 'Style', 'ciseaux'], ['extras', 'Finitions', 'pinceau']].map(([k, n, ic]) => `<button class="${tab === k ? 'on' : ''}" data-act="cfgTab" data-v="${k}">${svgI(ic)}<span>${n}</span></button>`).join('')}</nav>
-      <div class="cfgv">${dessin(m, opts, t, 'cfgd')}${pr ? `<span class="cfgbadge">${t ? '' : 'dès '}${money(pr)}</span>` : ''}
+      <div class="cfgv">${dessin(m, opts, t, 'cfgd', !!ui.cfgDos)}<div class="cfgface" role="group" aria-label="Vue"><button class="${ui.cfgDos ? '' : 'on'}" data-act="cfgDos" data-v="">Face</button><button class="${ui.cfgDos ? 'on' : ''}" data-act="cfgDos" data-v="1">Dos</button></div>${pr ? `<span class="cfgbadge">${t ? '' : 'dès '}${money(pr)}</span>` : ''}
         <a class="cfgback" href="#/magazine${cmd ? '/' + esc(cmd.id) : ''}" aria-label="Retour au magazine">‹</a></div>
       <div class="cfgi"><p class="kick">${esc(type?.n || '')} · ${esc(m.coupe)}</p><h1>${esc(m.nom)}</h1>
         ${pr ? `<p class="cfgprix"><small>${t ? 'Prix indicatif' : 'À partir de'}</small>${money(pr)}</p><p class="cfgdel">Prêt en ${D.atelier.delai || 4} semaines environ · ${D.atelier.essayages ?? 2} essayages</p>` : ''}
@@ -920,7 +920,7 @@
     nouvelleCommande: () => { ui.tiroir = false; modalChoixClient(''); },
     homeF: e => { ui.homeF = e.dataset.v; render(); },
     cfgTab: e => { ui.cfgTab = e.dataset.v; render(); const p = document.querySelector('.cfgp'); if (p) p.scrollTop = 0; },
-    cfgOpt: e => { const m = modele(e.dataset.m), c = e.dataset.cmd && S.get('commandes', e.dataset.cmd);
+    cfgOpt: e => { if (['fentes', 'gdos'].includes(e.dataset.k)) ui.cfgDos = true; else if (['revers', 'boutons', 'poches', 'gboutons'].includes(e.dataset.k)) ui.cfgDos = false; const m = modele(e.dataset.m), c = e.dataset.cmd && S.get('commandes', e.dataset.cmd);
       if (c) { if (c.modele !== m.id) S.maj('commandes', c.id, {modele: m.id, options: defautsOptions(m)}); S.maj('commandes', c.id, {options: {...c.options, [e.dataset.k]: e.dataset.v}}); }
       else cfgEtat(m).opts[e.dataset.k] = e.dataset.v;
       const y = document.querySelector('.cfgp')?.scrollTop; render(); const p = document.querySelector('.cfgp'); if (p && y) p.scrollTop = y; },
@@ -981,6 +981,7 @@
       S.maj('commandes', c.id, {metrageRetenu: v, prix: K.prix(v, tissu(c.tissu), modele(c.modele))}); toast('Métrage retenu : ' + f1(v) + ' m.'); render(); },
     pdfBon: e => { const c = S.get('commandes', e.dataset.id); toast(sortie(bonPdf(c, false), 'Bon de commande ' + c.id, 'partager', 'A4')); },
     pdfFiche: e => { const c = S.get('commandes', e.dataset.id); toast(sortie(bonPdf(c, true), 'Fiche de travail ' + c.id, 'imprimer', 'A4')); },
+    cfgDos: e => { ui.cfgDos = !!e.dataset.v; render(); },
     aide: e => { ui.aide = ui.aide === e.dataset.k ? null : e.dataset.k; render(); },
     retNouveau: e => { if (!D.clients.length) { toast('Créez d\'abord un client.'); return; } modalRet({client: e.dataset.cl || ''}); },
     retEdit: e => modalRet(S.get('retouches', e.dataset.id)),

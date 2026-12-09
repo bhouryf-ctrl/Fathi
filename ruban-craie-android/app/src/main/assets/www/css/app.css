@@ -577,3 +577,6 @@ input,select,textarea{border-radius:8px;min-height:44px;font-size:15px}
 .essai.fait{background:#f6faf7;border-color:#cfe6d5}
 .pdfs{margin-top:10px}
 .tbl td.est{color:var(--bx);font-style:italic}
+.cfgface{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px;gap:2px;z-index:2}
+.cfgface button{border:0;background:none;padding:6px 14px;border-radius:6px;font:500 13px Inter,sans-serif;color:var(--mute);cursor:pointer;min-height:32px}
+.cfgface button.on{background:#18181b;color:#fff}
